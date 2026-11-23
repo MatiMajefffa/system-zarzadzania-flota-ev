@@ -30,8 +30,10 @@ public class RouteTrackingService {
 
     public enum Phase { DO_CELU, LADOWANIE, NA_MIEJSCU, POWROT, W_BAZIE }
 
+    // eta: szacowana godzina dojazdu do celu (w drodze, z postojami ładowania) albo do bazy (w powrocie);
+    // pusta, gdy pojazd już jest na miejscu
     public record SimulatedPosition(Long routeId, double latitude, double longitude, Phase phase,
-                                    int progressPercent, String stationName) {
+                                    int progressPercent, String stationName, LocalDateTime eta) {
     }
 
     public record RouteTracking(SimulatedPosition position, List<double[]> path) {
@@ -113,6 +115,9 @@ public class RouteTrackingService {
         double totalKm = kmAlongLine[kmAlongLine.length - 1];
         double clock = simulatedSeconds(route.getStartedAt(), now);
         double chargingSoFar = 0;
+        double totalCharging = route.getChargingStops().stream().mapToDouble(stop -> stop.getChargingMinutes() * 60).sum();
+        // Dojazd do celu = czas jazdy + wszystkie postoje ładowania
+        LocalDateTime eta = realTimeAfter(route.getStartedAt(), duration + totalCharging);
 
         for (RouteChargingStop stop : route.getChargingStops()) {
             double stopKm = kmAlongLine[nearestIndex(line, stop.getLongitude(), stop.getLatitude())];
@@ -123,31 +128,38 @@ public class RouteTrackingService {
                 break;
             }
             if (clock < arrivalClock + chargingSeconds) {
-                return position(route, line, kmAlongLine, stopKm / totalKm, Phase.LADOWANIE, stop.getName());
+                return position(route, line, kmAlongLine, stopKm / totalKm, Phase.LADOWANIE, stop.getName(), eta);
             }
             chargingSoFar += chargingSeconds;
         }
 
         double fraction = (clock - chargingSoFar) / duration;
         return fraction >= 1
-                ? position(route, line, kmAlongLine, 1, Phase.NA_MIEJSCU, null)
-                : position(route, line, kmAlongLine, fraction, Phase.DO_CELU, null);
+                ? position(route, line, kmAlongLine, 1, Phase.NA_MIEJSCU, null, null)
+                : position(route, line, kmAlongLine, fraction, Phase.DO_CELU, null, eta);
     }
 
     private SimulatedPosition returnPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, LocalDateTime now) {
         double fraction = simulatedSeconds(route.getArrivedAt(), now) / route.getPlannedDurationSeconds();
         return fraction >= 1
-                ? position(route, line, kmAlongLine, 1, Phase.W_BAZIE, null)
-                : position(route, line, kmAlongLine, fraction, Phase.POWROT, null);
+                ? position(route, line, kmAlongLine, 1, Phase.W_BAZIE, null, null)
+                : position(route, line, kmAlongLine, fraction, Phase.POWROT, null,
+                        realTimeAfter(route.getArrivedAt(), route.getPlannedDurationSeconds()));
     }
 
     private double simulatedSeconds(LocalDateTime from, LocalDateTime now) {
         return Math.max(0, Duration.between(from, now).toMillis() / 1000.0 * drivingSpeed);
     }
 
-    private SimulatedPosition position(RouteEntity route, List<double[]> line, double[] kmAlongLine, double fraction, Phase phase, String stationName) {
+    // Rzeczywista godzina, o której upłynie podany czas symulacji (symulacja jest przyspieszona drivingSpeed razy)
+    private LocalDateTime realTimeAfter(LocalDateTime from, double simulatedSeconds) {
+        return from.plus(Duration.ofMillis((long) (simulatedSeconds / drivingSpeed * 1000)));
+    }
+
+    private SimulatedPosition position(RouteEntity route, List<double[]> line, double[] kmAlongLine, double fraction,
+                                       Phase phase, String stationName, LocalDateTime eta) {
         double[] point = pointAt(line, kmAlongLine, fraction);
-        return new SimulatedPosition(route.getId(), point[1], point[0], phase, (int) Math.round(fraction * 100), stationName);
+        return new SimulatedPosition(route.getId(), point[1], point[0], phase, (int) Math.round(fraction * 100), stationName, eta);
     }
 
     private double[] pointAt(List<double[]> line, double[] kmAlongLine, double fraction) {

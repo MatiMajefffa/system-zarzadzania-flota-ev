@@ -43,12 +43,15 @@ public class RoutePlanningService {
 
         List<ChargingStation> stationsOnRoute = stationRepository.findStationsAlongLine(toWkt(directLine), STATION_CORRIDOR_METERS);
         List<ChargingStopPlanner.PlannedStop> stops = chargingStopPlanner
-                .plan(directLine, stationsOnRoute, currentEnergyKWh, capacityKWh, consumption, reserveKWh)
+                .plan(directLine, stationsOnRoute, currentEnergyKWh, capacityKWh, consumption, reserveKWh,
+                        BatterySimulationService.getMaxChargingPowerKW(vehicle))
                 .orElseThrow(() -> new RouteNotFeasibleException(
                         "Pojazd " + vehicle.getRegistrationNumber() + " nie przejedzie tej trasy tam i z powrotem: "
-                                + "brak odpowiednich stacji ładowania dla maksymalnie dwóch postojów."));
+                                + "brak dostępnych stacji ładowania dla maksymalnie dwóch postojów."));
 
         RouteResponseDto.Route finalRoute = stops.isEmpty() ? directRoute : routeThroughStops(stops, startLon, startLat, endLon, endLat);
+        double drivingMinutes = finalRoute.getDuration() / 60.0;
+        double chargingMinutes = stops.stream().mapToDouble(ChargingStopPlanner.PlannedStop::chargingMinutes).sum();
 
         RoutePlanResult result = new RoutePlanResult();
         result.setAssignedVehicleId(vehicle.getId());
@@ -58,7 +61,10 @@ public class RoutePlanningService {
         result.setConsumptionKWhPerKm(consumption);
         result.setCurrentRangeKm(currentEnergyKWh / consumption);
         result.setTotalDistanceKm(finalRoute.getDistance() / 1000.0);
-        result.setTotalDurationMinutes(finalRoute.getDuration() / 60.0);
+        result.setDrivingMinutes(drivingMinutes);
+        result.setChargingMinutes(chargingMinutes);
+        // Czas dojazdu do celu: jazda z OSRM plus postoje ładowania
+        result.setTotalDurationMinutes(drivingMinutes + chargingMinutes);
         result.setRouteCoordinates(finalRoute.getGeometry().getCoordinates());
         result.setRequiresChargingStop(!stops.isEmpty());
         result.setChargingStops(stops.stream().map(this::toChargingStop).toList());
@@ -77,7 +83,8 @@ public class RoutePlanningService {
     private ChargingStop toChargingStop(ChargingStopPlanner.PlannedStop stop) {
         ChargingStation station = stop.station();
         return new ChargingStop(station.getName(), station.getLocation().getY(), station.getLocation().getX(),
-                station.getPowerKW(), stop.distanceFromStartKm(), stop.chargeKWh(), stop.chargingMinutes());
+                station.getPowerKW(), stop.chargingPowerKW(), stop.distanceFromStartKm(), stop.chargeKWh(), stop.chargingMinutes(),
+                stop.arrivalSocPercent(), stop.targetSocPercent());
     }
 
     // Trasa jest przerzedzana, bo do znalezienia stacji w korytarzu nie potrzeba wszystkich punktów
@@ -90,8 +97,10 @@ public class RoutePlanningService {
         return "LINESTRING(" + points + ")";
     }
 
-    public record ChargingStop(String name, double latitude, double longitude, double powerKW,
-                               double distanceFromStartKm, double chargeKWh, double chargingMinutes) {
+    // powerKW to moc stacji, chargingPowerKW to moc faktycznego ładowania (ograniczona przez pojazd)
+    public record ChargingStop(String name, double latitude, double longitude, double powerKW, double chargingPowerKW,
+                               double distanceFromStartKm, double chargeKWh, double chargingMinutes,
+                               double arrivalSocPercent, double targetSocPercent) {
     }
 
     @lombok.Getter @lombok.Setter
@@ -100,6 +109,8 @@ public class RoutePlanningService {
         private String vehicleRegistrationNumber;
         private String returnBaseName;
         private double totalDistanceKm;
+        private double drivingMinutes;
+        private double chargingMinutes;
         private double totalDurationMinutes;
         private double currentRangeKm;
         private boolean requiresChargingStop;
