@@ -46,3 +46,6 @@ frontend-fleet/node_modules/
 frontend-fleet/dist/
 frontend-fleet/.vscode/
 frontend-fleet/.env.local
+
+# Klucze API (lokalne, nie commitowac)
+secrets.properties

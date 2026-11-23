@@ -24,8 +24,16 @@
 * **Backend:** Java, Spring Boot, Spring Security (JWT)
 * **Database:** PostgreSQL with **PostGIS** extension (spatial queries)
 * **Frontend:** React (Single Page Application)
-* **External APIs:** OpenChargeMap / OpenStreetMap API, Weather API, Google Maps URL Scheme
+* **External APIs:** EIPA (UDT) charging stations with live point status, OpenChargeMap (fallback), OpenStreetMap API, Weather API, Google Maps URL Scheme
 * **Infrastructure:** Docker & Docker Compose
+
+### API keys
+
+Keys are kept out of the repository. Copy `secrets.properties.example` to `secrets.properties` in the project root and fill in:
+* `application.eipa.token`: the token from the UDT email after registering at https://eipa.udt.gov.pl/reader/register (an account unused for 30 days is deleted);
+* `application.ocm.api-key`: the OpenChargeMap key, used only when EIPA does not respond.
+
+Environment variables `EIPA_TOKEN` and `OCM_API_KEY` work as well.
 
 ---
 

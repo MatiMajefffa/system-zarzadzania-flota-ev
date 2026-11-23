@@ -9,6 +9,7 @@ import com.evfleet.systemzarzadzaniaflotaev.model.User;
 import com.evfleet.systemzarzadzaniaflotaev.model.Vehicle;
 import com.evfleet.systemzarzadzaniaflotaev.model.VehicleStatus;
 import com.evfleet.systemzarzadzaniaflotaev.model.Report;
+import com.evfleet.systemzarzadzaniaflotaev.model.StationStatus;
 import com.evfleet.systemzarzadzaniaflotaev.repository.BaseLocationRepository;
 import com.evfleet.systemzarzadzaniaflotaev.repository.ChargingStationRepository;
 import com.evfleet.systemzarzadzaniaflotaev.repository.DriverNotificationRepository;
@@ -118,7 +119,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             ChargingStation station = new ChargingStation();
             station.setName((String) data[0]);
             station.setPowerKW((Double) data[3]);
-            station.setIsAvailable((Boolean) data[4]);
+            station.applyStatus((Boolean) data[4] ? StationStatus.WOLNA : StationStatus.NIEDOSTEPNA, null, null, null);
             station.setLocation(geometryFactory.createPoint(new Coordinate((Double) data[2], (Double) data[1])));
             stations.add(station);
         }

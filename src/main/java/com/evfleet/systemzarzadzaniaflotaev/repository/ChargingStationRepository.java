@@ -23,4 +23,10 @@ public interface ChargingStationRepository extends JpaRepository<ChargingStation
             @Param("lineWkt") String lineWkt,
             @Param("corridorMeters") Double corridorMeters
     );
+
+    boolean existsByExternalIdStartingWith(String prefix);
+
+    // Jedno zapytanie zamiast osobnego dociągania punktów dla każdej stacji
+    @Query("SELECT DISTINCT s FROM ChargingStation s LEFT JOIN FETCH s.eipaPointIds WHERE s.externalId LIKE 'EIPA-%'")
+    List<ChargingStation> findEipaStationsWithPoints();
 }

@@ -518,10 +518,17 @@ export default function Dashboard() {
     };
 
     const handleSync = async () => {
-        setLoading(true); showMessage('Pobieranie stacji...', 'info');
+        setLoading(true); showMessage('Pobieranie stacji z EIPA...', 'info');
         try {
             const res = await fetch('/api/charging-stations/sync', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-            if (res.ok) { showMessage('Synchronizacja zakończona', 'success'); fetchStations(); }
+            if (res.ok) {
+                const result = await res.json();
+                showMessage(result.message, result.source === 'EIPA' ? 'success' : 'warning');
+                fetchStations();
+            } else {
+                const error = await res.json().catch(() => null);
+                showMessage(error?.message || 'Błąd synchronizacji', 'error');
+            }
         } catch (e) { showMessage('Błąd synchronizacji', 'error'); } finally { setLoading(false); }
     };
 
