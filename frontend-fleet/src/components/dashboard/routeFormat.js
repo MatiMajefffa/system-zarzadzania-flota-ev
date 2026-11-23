@@ -30,7 +30,9 @@ export const formatClock = (dateTime) =>
 export const formatSoc = (position) =>
     position?.socPercent != null ? `Bateria: ${Math.round(position.socPercent)}%` : null;
 
-const STEP_LABELS = { DRIVE: 'Jazda', CHARGE: 'Ładowanie', AT_DESTINATION: 'Pobyt w celu', RETURN: 'Powrót do bazy' };
+const STEP_LABELS = {
+    DRIVE: 'Jazda', WAIT: 'Oczekiwanie na ładowarkę', CHARGE: 'Ładowanie', AT_DESTINATION: 'Pobyt w celu', RETURN: 'Powrót do bazy'
+};
 
 // Etap z osi czasu symulacji, np. "Ładowanie: Lidl Częstochowa, 6 min, bateria 41% → 62%"
 export const formatTimelineStep = (step) => {
@@ -40,6 +42,7 @@ export const formatTimelineStep = (step) => {
     if (Math.round(step.startSocPercent) !== Math.round(step.endSocPercent)) {
         parts.push(`bateria ${Math.round(step.startSocPercent)}% → ${Math.round(step.endSocPercent)}%`);
     }
+    if (step.note && step.type !== 'WAIT') parts.push(step.note);
     return parts.join(', ');
 };
 

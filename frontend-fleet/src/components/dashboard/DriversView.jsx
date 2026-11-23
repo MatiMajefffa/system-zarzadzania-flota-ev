@@ -10,6 +10,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';
 import { formatEta, formatSoc } from './routeFormat';
 import RouteStatusChip from './RouteStatusChip';
+import SimulationSpeedControl from './SimulationSpeedControl';
 import RoutePlanDetails from './RoutePlanDetails';
 
 const NO_BASE_LABEL = 'Bez przypisanej bazy';
@@ -209,7 +210,10 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
             </Box>
 
             <Paper ref={mapSectionRef} sx={{ p: 2 }}>
-                <Typography variant="h6">Pozycje kierowców w trasie</Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 1 }}>
+                    <Typography variant="h6">Pozycje kierowców w trasie</Typography>
+                    <SimulationSpeedControl />
+                </Box>
                 <Typography variant="body2" color="text.secondary" gutterBottom>
                     Pozycja szacowana na podstawie zaplanowanej trasy i czasu przejazdu (symulacja).
                     {positions.length === 0 && ' Żaden kierowca nie jest teraz w trasie.'}

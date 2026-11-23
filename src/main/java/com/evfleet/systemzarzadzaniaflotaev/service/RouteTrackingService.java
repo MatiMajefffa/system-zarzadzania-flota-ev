@@ -8,18 +8,17 @@ import com.evfleet.systemzarzadzaniaflotaev.service.RouteTimeline.Segment;
 import com.evfleet.systemzarzadzaniaflotaev.service.RouteTimeline.Type;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
@@ -27,43 +26,75 @@ import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversine
 /**
  * Symuluje przejazd kierowcy. Przy starcie trasy budowana jest oś czasu (jazda, ładowanie na postojach,
  * pobyt w celu), a po zgłoszeniu dojazdu dochodzi powrót do bazy. Czasy jazdy pochodzą z OSRM dla każdego
- * fragmentu drogi, czas ładowania z krzywej ładowania. Pozycja i poziom baterii to odczyt osi w danej chwili.
+ * fragmentu drogi, czas ładowania z krzywej ładowania, a zużycie energii zależy od prędkości na odcinku.
+ * Losowe zdarzenia (korki, zajęte ładowarki) są wyznaczane z ziarna zależnego od numeru trasy.
+ * Pozycja i poziom baterii to odczyt osi w danej chwili zegara symulacji, więc wynik jest powtarzalny.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class RouteTrackingService {
 
-    public enum Phase { DO_CELU, LADOWANIE, NA_MIEJSCU, POWROT, W_BAZIE }
+    public enum Phase { DO_CELU, CZEKA_NA_LADOWARKE, LADOWANIE, NA_MIEJSCU, POWROT, W_BAZIE }
 
     // eta: szacowana godzina dojazdu do celu (w drodze, z postojami ładowania) albo do bazy (w powrocie);
-    // pusta, gdy pojazd już jest na miejscu. socPercent: symulowany poziom baterii (pusty dla starszych tras)
+    // pusta, gdy pojazd już jest na miejscu. socPercent: symulowany poziom baterii (pusty dla starszych tras).
+    // note: bieżące zdarzenie, np. "Korek: +8 min"
     public record SimulatedPosition(Long routeId, double latitude, double longitude, Phase phase,
-                                    int progressPercent, String stationName, LocalDateTime eta, Double socPercent) {
+                                    int progressPercent, String stationName, LocalDateTime eta, Double socPercent,
+                                    String note) {
     }
 
     // Etap podróży do pokazania kierowcy
     public record TimelineStep(Type type, Double durationMinutes, double distanceKm, String stationName,
-                               double startSocPercent, double endSocPercent) {
+                               double startSocPercent, double endSocPercent, String note) {
     }
 
     public record RouteTracking(SimulatedPosition position, List<double[]> path, List<TimelineStep> timeline) {
     }
 
-    // Przebieg trasy z czasem jazdy od początku przebiegu w każdym punkcie: [długość, szerokość, sekundy]
-    private record TimedPath(List<double[]> points, List<Double> legSeconds, List<Double> legKm) {
+    /**
+     * Przebieg trasy z czasem jazdy od początku przebiegu w każdym punkcie: [długość, szerokość, sekundy].
+     * legSpeedFactors: mnożnik zużycia każdego odcinka wynikający z prędkości na jego fragmentach.
+     */
+    private record TimedPath(List<double[]> points, List<Double> legSeconds, List<Double> legKm, List<Double> legSpeedFactors) {
         double totalSeconds() {
             return points.get(points.size() - 1)[2];
         }
+
+        // Średni mnożnik całego przebiegu, ważony dystansem
+        double averageSpeedFactor() {
+            double km = legKm.stream().mapToDouble(Double::doubleValue).sum();
+            double weighted = 0;
+            for (int i = 0; i < legKm.size(); i++) {
+                weighted += legKm.get(i) * legSpeedFactors.get(i);
+            }
+            return km > 0 ? weighted / km : 1.0;
+        }
     }
+
+    // Szansa na korek na odcinku jazdy i jego długość jako ułamek czasu przejazdu
+    private static final double TRAFFIC_PROBABILITY = 0.35;
+    private static final double TRAFFIC_MIN_DELAY = 0.10;
+    private static final double TRAFFIC_MAX_DELAY = 0.40;
+    // Szansa, że ładowarka na postoju jest zajęta, i czas oczekiwania w minutach
+    private static final double BUSY_CHARGER_PROBABILITY = 0.30;
+    private static final double BUSY_CHARGER_MIN_MINUTES = 5;
+    private static final double BUSY_CHARGER_MAX_MINUTES = 20;
 
     private final RouteService routeService;
     private final BatterySimulationService batterySimulationService;
+    private final SimulationClockService clock;
+    private final boolean randomEvents;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // Ile razy symulowany przejazd biegnie szybciej niż w rzeczywistości
-    @Value("${application.simulation.driving-speed}")
-    private double drivingSpeed;
+    public RouteTrackingService(RouteService routeService, BatterySimulationService batterySimulationService,
+                                SimulationClockService clock,
+                                @Value("${application.simulation.random-events:true}") boolean randomEvents) {
+        this.routeService = routeService;
+        this.batterySimulationService = batterySimulationService;
+        this.clock = clock;
+        this.randomEvents = randomEvents;
+    }
 
     // Trasa zaczyna się w miejscu kierowcy; gdy jest nieznane lub poza mapą, startuje z bazy
     public void recordOutboundPath(RouteEntity route, Vehicle vehicle, double temperatureC,
@@ -102,7 +133,7 @@ public class RouteTrackingService {
         if (timeline.isEmpty() || route.getStartedAt() == null || route.getArrivedAt() == null) {
             return;
         }
-        double arrivedSec = simulatedSeconds(route.getStartedAt(), route.getArrivedAt());
+        double arrivedSec = clock.simulatedSeconds(route.getStartedAt(), route.getArrivedAt());
         double consumption = batterySimulationService.getConsumption(vehicle, temperatureC);
 
         List<Segment> segments = new ArrayList<>();
@@ -112,15 +143,18 @@ public class RouteTrackingService {
             if (segment.type() == Type.AT_DESTINATION) {
                 energyKWh = segment.startEnergyKWh();
                 segment = new Segment(Type.AT_DESTINATION, segment.startSec(), Math.max(segment.startSec(), arrivedSec),
-                        segment.pathFromSec(), segment.pathToSec(), energyKWh, energyKWh, 0, null);
+                        segment.pathFromSec(), segment.pathToSec(), energyKWh, energyKWh, 0, null, null);
             }
             segments.add(segment);
         }
 
-        double seconds = path.get().totalSeconds();
-        double km = path.get().legKm().get(0);
-        segments.add(new Segment(Type.RETURN, arrivedSec, arrivedSec + seconds, 0, seconds,
-                energyKWh, Math.max(0, energyKWh - km * consumption), km, null));
+        TimedPath returnPath = path.get();
+        double seconds = returnPath.totalSeconds();
+        double km = returnPath.legKm().get(0);
+        double delay = trafficDelay(eventRandom(route, 2), seconds);
+        segments.add(new Segment(Type.RETURN, arrivedSec, arrivedSec + seconds + delay, 0, seconds,
+                energyKWh, Math.max(0, energyKWh - km * consumption * returnPath.legSpeedFactors().get(0)), km, null,
+                trafficNote(delay)));
         saveTimeline(route, new RouteTimeline(timeline.get().capacityKWh(), segments));
     }
 
@@ -147,60 +181,101 @@ public class RouteTrackingService {
         double vehicleMaxPowerKW = BatterySimulationService.getMaxChargingPowerKW(vehicle);
         double energyKWh = vehicle.getStateOfCharge() / 100.0 * capacityKWh;
         double reserveKWh = BatterySimulationService.RESERVE_PERCENT / 100.0 * capacityKWh;
+        Random events = eventRandom(route, 1);
 
         List<Segment> segments = new ArrayList<>();
         List<RouteChargingStop> stops = route.getChargingStops();
-        double clock = 0;
+        double time = 0;
         double pathClock = 0;
 
         for (int leg = 0; leg < path.legSeconds().size(); leg++) {
             double seconds = path.legSeconds().get(leg);
             double km = path.legKm().get(leg);
-            double endEnergy = Math.max(0, energyKWh - km * consumption);
-            segments.add(new Segment(Type.DRIVE, clock, clock + seconds, pathClock, pathClock + seconds,
-                    energyKWh, endEnergy, km, null));
-            clock += seconds;
+            double delay = trafficDelay(events, seconds);
+            double endEnergy = Math.max(0, energyKWh - km * consumption * path.legSpeedFactors().get(leg));
+            segments.add(new Segment(Type.DRIVE, time, time + seconds + delay, pathClock, pathClock + seconds,
+                    energyKWh, endEnergy, km, null, trafficNote(delay)));
+            time += seconds + delay;
             pathClock += seconds;
             energyKWh = endEnergy;
 
             if (leg < stops.size()) {
                 RouteChargingStop stop = stops.get(leg);
+
+                double waitSeconds = busyChargerWait(events);
+                if (waitSeconds > 0) {
+                    segments.add(new Segment(Type.WAIT, time, time + waitSeconds, pathClock, pathClock, energyKWh, energyKWh, 0,
+                            stop.getName(), String.format(Locale.forLanguageTag("pl"), "Ładowarka zajęta, kolejka %.0f min", waitSeconds / 60)));
+                    time += waitSeconds;
+                }
+
                 // Ładowanie do poziomu z planu trasy, czyli tylko tyle, ile trzeba na dalszą drogę.
                 // Gdy przy starcie zużycie jest większe niż przy planowaniu (np. zrobiło się zimniej),
                 // pojazd doładowuje tyle, żeby dojechać dalej z rezerwą.
                 double plannedKWh = stop.getTargetSocPercent() != null
                         ? stop.getTargetSocPercent() / 100 * capacityKWh
                         : energyKWh + stop.getChargeKWh();
-                double neededKWh = kmToNextPoint(path, leg, stops.size(), route) * consumption + reserveKWh;
+                double neededKWh = energyToNextPoint(path, leg, stops.size(), route, consumption) + reserveKWh;
                 double targetKWh = Math.min(capacityKWh, Math.max(energyKWh, Math.max(plannedKWh, neededKWh)));
                 double powerKW = stop.getChargingPowerKW() != null
                         ? stop.getChargingPowerKW()
                         : BatterySimulationService.getEffectiveChargingPowerKW(null, vehicleMaxPowerKW);
                 double chargingSeconds = BatterySimulationService.chargingMinutes(energyKWh, targetKWh, capacityKWh, powerKW) * 60;
 
-                segments.add(new Segment(Type.CHARGE, clock, clock + chargingSeconds, pathClock, pathClock,
-                        energyKWh, targetKWh, 0, stop.getName()));
-                clock += chargingSeconds;
+                segments.add(new Segment(Type.CHARGE, time, time + chargingSeconds, pathClock, pathClock,
+                        energyKWh, targetKWh, 0, stop.getName(), null));
+                time += chargingSeconds;
                 energyKWh = targetKWh;
             }
         }
 
-        segments.add(new Segment(Type.AT_DESTINATION, clock, null, pathClock, pathClock, energyKWh, energyKWh, 0, null));
+        segments.add(new Segment(Type.AT_DESTINATION, time, null, pathClock, pathClock, energyKWh, energyKWh, 0, null, null));
         return new RouteTimeline(capacityKWh, segments);
     }
 
-    // Dystans z postoju po odcinku "leg" do następnego punktu, w którym da się doładować:
+    // Energia z postoju po odcinku "leg" do następnego punktu, w którym da się doładować:
     // następnego postoju albo, z ostatniego postoju, do celu i z powrotem do bazy
-    private static double kmToNextPoint(TimedPath path, int leg, int stopCount, RouteEntity route) {
+    private static double energyToNextPoint(TimedPath path, int leg, int stopCount, RouteEntity route, double consumption) {
         if (leg + 1 < stopCount) {
-            return path.legKm().get(leg + 1);
+            return path.legKm().get(leg + 1) * consumption * path.legSpeedFactors().get(leg + 1);
         }
-        double toDestinationKm = path.legKm().stream().skip(leg + 1).mapToDouble(Double::doubleValue).sum();
-        // Powrót nie jest jeszcze wyznaczony, więc przyjmujemy długość trasy z planu
+        double toDestinationKWh = 0;
+        for (int next = leg + 1; next < path.legKm().size(); next++) {
+            toDestinationKWh += path.legKm().get(next) * consumption * path.legSpeedFactors().get(next);
+        }
+        // Powrót nie jest jeszcze wyznaczony, więc przyjmujemy długość trasy z planu i średnią prędkość dojazdu
         double returnKm = route.getDistanceKm() != null
                 ? route.getDistanceKm()
                 : path.legKm().stream().mapToDouble(Double::doubleValue).sum();
-        return toDestinationKm + returnKm;
+        return toDestinationKWh + returnKm * consumption * path.averageSpeedFactor();
+    }
+
+    // Ziarno zależy od numeru trasy, więc ta sama trasa zawsze ma te same zdarzenia
+    private static Random eventRandom(RouteEntity route, long salt) {
+        long id = route.getId() != null ? route.getId() : 0;
+        return new Random(id * 1_000_003L + salt);
+    }
+
+    private double trafficDelay(Random events, double driveSeconds) {
+        double roll = events.nextDouble();
+        double length = events.nextDouble();
+        if (!randomEvents || roll >= TRAFFIC_PROBABILITY) {
+            return 0;
+        }
+        return driveSeconds * (TRAFFIC_MIN_DELAY + length * (TRAFFIC_MAX_DELAY - TRAFFIC_MIN_DELAY));
+    }
+
+    private double busyChargerWait(Random events) {
+        double roll = events.nextDouble();
+        double length = events.nextDouble();
+        if (!randomEvents || roll >= BUSY_CHARGER_PROBABILITY) {
+            return 0;
+        }
+        return (BUSY_CHARGER_MIN_MINUTES + length * (BUSY_CHARGER_MAX_MINUTES - BUSY_CHARGER_MIN_MINUTES)) * 60;
+    }
+
+    private static String trafficNote(double delaySeconds) {
+        return delaySeconds > 0 ? String.format(Locale.forLanguageTag("pl"), "Korek: +%.0f min", delaySeconds / 60) : null;
     }
 
     private List<double[]> outboundPoints(RouteEntity route, double originLon, double originLat) {
@@ -252,26 +327,37 @@ public class RouteTrackingService {
         }
 
         List<double[]> points = new ArrayList<>();
-        double clock = 0;
+        double pathClock = 0;
         for (int i = 0; i < coordinates.size(); i++) {
-            if (i > 0) clock += stepSeconds.get(i - 1);
-            points.add(new double[]{coordinates.get(i).get(0), coordinates.get(i).get(1), clock});
+            if (i > 0) pathClock += stepSeconds.get(i - 1);
+            points.add(new double[]{coordinates.get(i).get(0), coordinates.get(i).get(1), pathClock});
         }
 
         List<Double> legSeconds = new ArrayList<>();
         List<Double> legKm = new ArrayList<>();
+        List<Double> legFactors = new ArrayList<>();
         if (legs.isEmpty()) {
-            legSeconds.add(clock);
+            legSeconds.add(pathClock);
             legKm.add(osrmRoute.getDistance() / 1000.0);
+            legFactors.add(BatterySimulationService.getRouteSpeedFactor(osrmRoute));
         } else {
             // Przy stałej prędkości czasy odcinków też muszą sumować się do zegara przebiegu
             double legTotal = legs.stream().mapToDouble(RouteResponseDto.Leg::getDuration).sum();
             for (RouteResponseDto.Leg leg : legs) {
-                legSeconds.add(legTotal > 0 ? leg.getDuration() / legTotal * clock : 0);
+                legSeconds.add(legTotal > 0 ? leg.getDuration() / legTotal * pathClock : 0);
                 legKm.add(leg.getDistance() / 1000.0);
+                legFactors.add(legSpeedFactor(leg));
             }
         }
-        return new TimedPath(points, legSeconds, legKm);
+        return new TimedPath(points, legSeconds, legKm, legFactors);
+    }
+
+    private static double legSpeedFactor(RouteResponseDto.Leg leg) {
+        RouteResponseDto.Route single = new RouteResponseDto.Route();
+        single.setDistance(leg.getDistance());
+        single.setDuration(leg.getDuration());
+        single.setLegs(List.of(leg));
+        return BatterySimulationService.getRouteSpeedFactor(single);
     }
 
     private static double stepKm(List<List<Double>> coordinates, int i) {
@@ -319,7 +405,8 @@ public class RouteTrackingService {
                         segment.endSec() != null ? (segment.endSec() - segment.startSec()) / 60 : null,
                         segment.distanceKm(), segment.stationName(),
                         segment.startEnergyKWh() / timeline.capacityKWh() * 100,
-                        segment.endEnergyKWh() / timeline.capacityKWh() * 100))
+                        segment.endEnergyKWh() / timeline.capacityKWh() * 100,
+                        segment.note()))
                 .toList();
     }
 
@@ -343,7 +430,7 @@ public class RouteTrackingService {
     }
 
     private SimulatedPosition timelinePosition(RouteEntity route, RouteTimeline timeline, List<double[]> line, LocalDateTime now) {
-        double clock = simulatedSeconds(route.getStartedAt(), now);
+        double time = clock.simulatedSeconds(route.getStartedAt(), now);
         double pathTotal = line.get(line.size() - 1)[2];
         double capacity = timeline.capacityKWh();
 
@@ -351,52 +438,54 @@ public class RouteTrackingService {
             Segment ret = timeline.segments().stream().filter(segment -> segment.type() == Type.RETURN).findFirst().orElse(null);
             if (ret == null) {
                 double[] end = pointAtTime(line, pathTotal);
-                return new SimulatedPosition(route.getId(), end[1], end[0], Phase.W_BAZIE, 100, null, null, null);
+                return new SimulatedPosition(route.getId(), end[1], end[0], Phase.W_BAZIE, 100, null, null, null, null);
             }
-            if (clock >= ret.endSec()) {
+            if (time >= ret.endSec()) {
                 double[] end = pointAtTime(line, ret.pathToSec());
                 return new SimulatedPosition(route.getId(), end[1], end[0], Phase.W_BAZIE, 100, null, null,
-                        ret.endEnergyKWh() / capacity * 100);
+                        ret.endEnergyKWh() / capacity * 100, null);
             }
-            double fraction = fraction(ret, clock);
+            double fraction = fraction(ret, time);
             double[] point = pointAtTime(line, ret.pathFromSec() + fraction * (ret.pathToSec() - ret.pathFromSec()));
             return new SimulatedPosition(route.getId(), point[1], point[0], Phase.POWROT, (int) Math.round(fraction * 100), null,
-                    realTimeAfter(route.getStartedAt(), ret.endSec()), energyAt(ret, fraction) / capacity * 100);
+                    clock.realTimeAfter(route.getStartedAt(), ret.endSec()), energyAt(ret, fraction) / capacity * 100, ret.note());
         }
 
-        // Dojazd do celu: ostatnia chwila jazdy wyznacza ETA
+        // Dojazd do celu: koniec ostatniego odcinka jazdy wyznacza ETA
         double arrivalSec = timeline.segments().stream()
                 .filter(segment -> segment.type() == Type.DRIVE)
                 .mapToDouble(Segment::endSec).max().orElse(0);
-        LocalDateTime eta = realTimeAfter(route.getStartedAt(), arrivalSec);
+        LocalDateTime eta = clock.realTimeAfter(route.getStartedAt(), arrivalSec);
 
         for (Segment segment : timeline.segments()) {
             if (segment.type() == Type.RETURN) continue;
-            if (segment.endSec() != null && clock >= segment.endSec()) continue;
+            if (segment.endSec() != null && time >= segment.endSec()) continue;
 
-            double fraction = fraction(segment, clock);
+            double fraction = fraction(segment, time);
             double pathTime = segment.pathFromSec() + fraction * (segment.pathToSec() - segment.pathFromSec());
             double[] point = pointAtTime(line, pathTime);
             int progress = pathTotal > 0 ? (int) Math.round(pathTime / pathTotal * 100) : 100;
             double soc = energyAt(segment, fraction) / capacity * 100;
 
             return switch (segment.type()) {
-                case DRIVE -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.DO_CELU, progress, null, eta, soc);
+                case DRIVE -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.DO_CELU, progress, null, eta, soc, segment.note());
+                case WAIT -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.CZEKA_NA_LADOWARKE, progress,
+                        segment.stationName(), eta, soc, segment.note());
                 case CHARGE -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.LADOWANIE, progress,
-                        segment.stationName(), eta, soc);
-                default -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.NA_MIEJSCU, 100, null, null, soc);
+                        segment.stationName(), eta, soc, null);
+                default -> new SimulatedPosition(route.getId(), point[1], point[0], Phase.NA_MIEJSCU, 100, null, null, soc, null);
             };
         }
 
         double[] end = pointAtTime(line, pathTotal);
-        return new SimulatedPosition(route.getId(), end[1], end[0], Phase.NA_MIEJSCU, 100, null, null, null);
+        return new SimulatedPosition(route.getId(), end[1], end[0], Phase.NA_MIEJSCU, 100, null, null, null, null);
     }
 
-    private static double fraction(Segment segment, double clock) {
+    private static double fraction(Segment segment, double time) {
         if (segment.endSec() == null || segment.endSec() <= segment.startSec()) {
             return 0;
         }
-        return Math.clamp((clock - segment.startSec()) / (segment.endSec() - segment.startSec()), 0.0, 1.0);
+        return Math.clamp((time - segment.startSec()) / (segment.endSec() - segment.startSec()), 0.0, 1.0);
     }
 
     // Energia zmienia się w odcinku liniowo w czasie (przybliżenie)
@@ -421,52 +510,44 @@ public class RouteTrackingService {
     private SimulatedPosition legacyOutboundPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, LocalDateTime now) {
         double duration = route.getPlannedDurationSeconds();
         double totalKm = kmAlongLine[kmAlongLine.length - 1];
-        double clock = simulatedSeconds(route.getStartedAt(), now);
+        double time = clock.simulatedSeconds(route.getStartedAt(), now);
         double chargingSoFar = 0;
         double totalCharging = route.getChargingStops().stream().mapToDouble(stop -> stop.getChargingMinutes() * 60).sum();
-        LocalDateTime eta = realTimeAfter(route.getStartedAt(), duration + totalCharging);
+        LocalDateTime eta = clock.realTimeAfter(route.getStartedAt(), duration + totalCharging);
 
         for (RouteChargingStop stop : route.getChargingStops()) {
             double stopKm = kmAlongLine[nearestIndex(line, stop.getLongitude(), stop.getLatitude())];
             double arrivalClock = stopKm / totalKm * duration + chargingSoFar;
             double chargingSeconds = stop.getChargingMinutes() * 60;
 
-            if (clock < arrivalClock) {
+            if (time < arrivalClock) {
                 break;
             }
-            if (clock < arrivalClock + chargingSeconds) {
+            if (time < arrivalClock + chargingSeconds) {
                 return legacyPosition(route, line, kmAlongLine, stopKm / totalKm, Phase.LADOWANIE, stop.getName(), eta);
             }
             chargingSoFar += chargingSeconds;
         }
 
-        double fraction = (clock - chargingSoFar) / duration;
+        double fraction = (time - chargingSoFar) / duration;
         return fraction >= 1
                 ? legacyPosition(route, line, kmAlongLine, 1, Phase.NA_MIEJSCU, null, null)
                 : legacyPosition(route, line, kmAlongLine, fraction, Phase.DO_CELU, null, eta);
     }
 
     private SimulatedPosition legacyReturnPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, LocalDateTime now) {
-        double fraction = simulatedSeconds(route.getArrivedAt(), now) / route.getPlannedDurationSeconds();
+        double fraction = clock.simulatedSeconds(route.getArrivedAt(), now) / route.getPlannedDurationSeconds();
         return fraction >= 1
                 ? legacyPosition(route, line, kmAlongLine, 1, Phase.W_BAZIE, null, null)
                 : legacyPosition(route, line, kmAlongLine, fraction, Phase.POWROT, null,
-                        realTimeAfter(route.getArrivedAt(), route.getPlannedDurationSeconds()));
+                        clock.realTimeAfter(route.getArrivedAt(), route.getPlannedDurationSeconds()));
     }
 
     private SimulatedPosition legacyPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, double fraction,
                                              Phase phase, String stationName, LocalDateTime eta) {
         double[] point = pointAtFraction(line, kmAlongLine, fraction);
-        return new SimulatedPosition(route.getId(), point[1], point[0], phase, (int) Math.round(fraction * 100), stationName, eta, null);
-    }
-
-    private double simulatedSeconds(LocalDateTime from, LocalDateTime now) {
-        return Math.max(0, Duration.between(from, now).toMillis() / 1000.0 * drivingSpeed);
-    }
-
-    // Rzeczywista godzina, o której upłynie podany czas symulacji (symulacja jest przyspieszona drivingSpeed razy)
-    private LocalDateTime realTimeAfter(LocalDateTime from, double simulatedSeconds) {
-        return from.plus(Duration.ofMillis((long) (simulatedSeconds / drivingSpeed * 1000)));
+        return new SimulatedPosition(route.getId(), point[1], point[0], phase, (int) Math.round(fraction * 100), stationName,
+                eta, null, null);
     }
 
     private double[] pointAtFraction(List<double[]> line, double[] kmAlongLine, double fraction) {
