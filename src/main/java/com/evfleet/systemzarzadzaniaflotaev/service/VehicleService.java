@@ -96,7 +96,8 @@ public class VehicleService {
     private VehicleDetailsDto.RouteSummary findRouteSummary(Long vehicleId, List<String> statuses) {
         return routeRepository.findTopByVehicleIdAndStatusInOrderByIdDesc(vehicleId, statuses)
                 .map(route -> new VehicleDetailsDto.RouteSummary(route.getStartAddress(), route.getEndAddress(), getDriverName(route.getEmployeeId()),
-                        route.getStatus(), route.getDistanceKm(), route.getStartedAt(), route.getDrivingMinutes()))
+                        route.getStatus(), route.getDistanceKm(), route.getStartedAt(), route.getDrivingMinutes(),
+                        route.getPlannedCost() != null ? route.getPlannedCost().getTotalPln() : null))
                 .orElse(null);
     }
 

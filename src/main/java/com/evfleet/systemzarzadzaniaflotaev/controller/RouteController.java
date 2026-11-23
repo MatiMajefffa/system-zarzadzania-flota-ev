@@ -2,6 +2,7 @@ package com.evfleet.systemzarzadzaniaflotaev.controller;
 
 import com.evfleet.systemzarzadzaniaflotaev.dto.RouteHistoryDto;
 import com.evfleet.systemzarzadzaniaflotaev.model.DriverNotification;
+import com.evfleet.systemzarzadzaniaflotaev.model.PlannedRouteCost;
 import com.evfleet.systemzarzadzaniaflotaev.model.Report;
 import com.evfleet.systemzarzadzaniaflotaev.model.Role;
 import com.evfleet.systemzarzadzaniaflotaev.model.RouteChargingStop;
@@ -67,6 +68,8 @@ public class RouteController {
         private Double endLat;
         private Double endLng;
         private List<RouteChargingStop> chargingStops;
+        // Koszt z planu trasy (pole "cost" wyniku planowania)
+        private PlannedRouteCost cost;
     }
 
     // 1. Stary endpoint (po konkretnym ID pojazdu)
@@ -162,6 +165,7 @@ public class RouteController {
         if (request.getChargingStops() != null) {
             route.setChargingStops(request.getChargingStops());
         }
+        route.setPlannedCost(request.getCost());
         route.setStatus(RouteEntity.STATUS_ASSIGNED);
 
         routeEntityRepository.save(route);

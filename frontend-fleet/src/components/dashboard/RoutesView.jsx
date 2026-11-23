@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import RouteStatusChip from './RouteStatusChip';
 import RoutePlanDetails from './RoutePlanDetails';
+import { formatPln } from './routeFormat';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 
 export default function RoutesView({
@@ -279,6 +280,7 @@ export default function RoutesView({
                                     <TableCell><strong>Trasa</strong></TableCell>
                                     <TableCell><strong>Pojazd</strong></TableCell>
                                     <TableCell><strong>Status</strong></TableCell>
+                                    <TableCell align="right"><strong>Koszt planowany</strong></TableCell>
                                     <TableCell align="right"><strong>Akcje</strong></TableCell>
                                 </TableRow>
                             </TableHead>
@@ -289,6 +291,7 @@ export default function RoutesView({
                                         <TableCell>{route.startAddress} → {route.endAddress}</TableCell>
                                         <TableCell>{route.vehicleRegistrationNumber}</TableCell>
                                         <TableCell><RouteStatusChip route={route} /></TableCell>
+                                        <TableCell align="right">{route.plannedCost?.totalPln != null ? formatPln(route.plannedCost.totalPln) : '—'}</TableCell>
                                         <TableCell align="right">
                                             {route.status === 'ZLECONA' && (
                                                 <Button size="small" color="error" variant="outlined" onClick={() => handleCancelRoute(route.id)}>

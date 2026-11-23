@@ -48,6 +48,10 @@ public class RouteEntity {
     @OrderColumn(name = "stop_order")
     private List<RouteChargingStop> chargingStops = new ArrayList<>();
 
+    // Koszt planowany w chwili zlecenia; puste dla tras zleconych przed wprowadzeniem kosztów
+    @Embedded
+    private PlannedRouteCost plannedCost;
+
     private String status = STATUS_ASSIGNED;
     private LocalDateTime createdAt = LocalDateTime.now();
 
