@@ -13,7 +13,7 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Obsługa błędów walidacji @Valid z DTO
+    // Zwraca błędy walidacji pól
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();
@@ -27,6 +27,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);
     }
 
+    // Zwraca komunikat o trasie niemożliwej do przejechania
     @ExceptionHandler(RouteNotFeasibleException.class)
     public ResponseEntity<String> handleRouteNotFeasible(RouteNotFeasibleException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());

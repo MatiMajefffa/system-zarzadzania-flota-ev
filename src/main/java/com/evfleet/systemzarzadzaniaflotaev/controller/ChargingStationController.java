@@ -21,12 +21,14 @@ public class ChargingStationController {
     private final ChargingStationService stationService;
     private final ChargingStationSyncService syncService;
 
+    // Zwraca wszystkie stacje ładowania
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<ChargingStationDto>> getAllStations() {
         return ResponseEntity.ok(stationService.getAllStations());
     }
 
+    // Pobiera stacje z EIPA (zapasowo z OpenChargeMap)
     @PostMapping("/sync")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<?> syncExternalStations() {
@@ -34,11 +36,12 @@ public class ChargingStationController {
             StationSyncResultDto result = syncService.syncStations();
             return ResponseEntity.ok(result);
         } catch (ResponseStatusException e) {
-            // Treść błędu (np. limit pobrań EIPA) trafia do komunikatu w panelu menedżera
+            // Zwraca komunikat błędu do panelu
             return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
         }
     }
 
+    // Zwraca stacje w promieniu od punktu
     @GetMapping("/nearby")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<ChargingStationDto>> getStationsNearby(

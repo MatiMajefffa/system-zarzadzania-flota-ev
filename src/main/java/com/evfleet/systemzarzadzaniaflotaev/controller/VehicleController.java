@@ -21,21 +21,21 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
 
-    // Pobieranie wszystkich pojazdów
+    // Zwraca wszystkie pojazdy
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<VehicleDto>> getAllVehicles() {
         return ResponseEntity.ok(vehicleService.getAllVehicles());
     }
 
-    // Dodawanie / Zapisywanie pojazdu
+    // Dodaje pojazd
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDto> saveVehicle(@Valid @RequestBody VehicleDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(vehicleService.saveVehicle(dto));
     }
 
-    // Usunięcie pojazdu
+    // Usuwa pojazd
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Void> deleteVehicle(@PathVariable Long id) {
@@ -43,9 +43,8 @@ public class VehicleController {
         return ResponseEntity.noContent().build();
     }
 
-    // === NOWE ENDPOINTY ===
 
-    // Blokowanie / Odblokowywanie pojazdu przez menedżera
+    // Blokuje lub odblokowuje pojazd
     @PutMapping("/{id}/block")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDto> toggleBlockVehicle(@PathVariable Long id) {
@@ -55,20 +54,21 @@ public class VehicleController {
     public record VehicleSettingsRequest(VehicleType vehicleType, VehicleStatus status) {
     }
 
+    // Zmienia typ i status pojazdu
     @PatchMapping("/{id}/settings")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDto> updateVehicleSettings(@PathVariable Long id, @RequestBody VehicleSettingsRequest request) {
         return ResponseEntity.ok(vehicleService.updateVehicleSettings(id, request.vehicleType(), request.status()));
     }
 
-    // Ostatnia trasa, aktualne zlecenie i zgłoszenia pojazdu
+    // Zwraca szczegóły pojazdu
     @GetMapping("/{id}/details")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDetailsDto> getVehicleDetails(@PathVariable Long id) {
         return ResponseEntity.ok(vehicleService.getVehicleDetails(id));
     }
 
-    // Ręczne uruchomienie ładowania pojazdu w bazie
+    // Uruchamia ładowanie pojazdu w bazie
     @PostMapping("/{id}/charge")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDto> startCharging(@PathVariable Long id) {

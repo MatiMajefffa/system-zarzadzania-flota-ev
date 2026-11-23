@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+// Zwraca opis fazy przejazdu z bieżącym zdarzeniem
 export const getPhaseLabel = (position) => {
     const label = {
         DO_CELU: 'W drodze do celu',
@@ -9,14 +10,16 @@ export const getPhaseLabel = (position) => {
         POWROT: 'Powrót do bazy',
         W_BAZIE: 'W bazie, oczekuje na zwrot auta'
     }[position.phase];
-    // Zdarzenie z symulacji, np. "Korek: +8 min"
+    // Dopisuje zdarzenie do opisu
     return position.note ? `${label} (${position.note})` : label;
 };
 
+// Pobiera pozycje kierowców co 5 s
 export function useDriverPositions() {
     const [positions, setPositions] = useState([]);
 
     useEffect(() => {
+        // Pobiera pozycje kierowców z serwera
         const fetchPositions = async () => {
             try {
                 const response = await fetch('/api/routes/positions', {

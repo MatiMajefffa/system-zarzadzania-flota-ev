@@ -19,15 +19,15 @@ public class RouteEntity {
     public static final String STATUS_IN_PROGRESS = "W_TRAKCIE";
     public static final String STATUS_FINISHED = "ZAKONCZONA";
     public static final String STATUS_CANCELLED = "ANULOWANA";
-    // Trasy w tych statusach trzymają rezerwację pojazdu
+    // Statusy trasy w toku
     public static final List<String> ACTIVE_STATUSES = List.of(STATUS_ASSIGNED, STATUS_IN_PROGRESS);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String employeeId;     // ID kierowcy, któremu zlecono trasę
-    private Long vehicleId;        // ID przypisanego pojazdu
+    private String employeeId; // ID kierowcy
+    private Long vehicleId; // ID pojazdu
     private String vehicleRegistrationNumber;
 
     private String startAddress;
@@ -37,7 +37,7 @@ public class RouteEntity {
     private Double vehicleRangeKm;
     private String returnBaseName;
 
-    // Współrzędne potrzebne do odtworzenia trasy na mapie kierowcy
+    // Współrzędne startu i celu
     private Double startLat;
     private Double startLng;
     private Double endLat;
@@ -48,20 +48,20 @@ public class RouteEntity {
     @OrderColumn(name = "stop_order")
     private List<RouteChargingStop> chargingStops = new ArrayList<>();
 
-    // Koszt planowany w chwili zlecenia; puste dla tras zleconych przed wprowadzeniem kosztów
+    // Koszt planowany
     @Embedded
     private PlannedRouteCost plannedCost;
 
     private String status = STATUS_ASSIGNED;
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    // Przebieg trasy "dł,szer;dł,szer" i planowany czas jazdy, używane do symulacji pozycji
+    // Przebieg trasy i czas jazdy
     @JsonIgnore
     @Column(columnDefinition = "text")
     private String pathGeometry;
     private Double plannedDurationSeconds;
 
-    // Oś czasu symulacji (JSON z RouteTimeline): jazda, ładowanie, pobyt w celu, powrót
+    // Oś czasu symulacji przejazdu
     @JsonIgnore
     @Column(columnDefinition = "text")
     private String timeline;
@@ -69,7 +69,7 @@ public class RouteEntity {
     private LocalDateTime startedAt; // Odbiór pojazdu
     private LocalDateTime arrivedAt; // Dojazd do celu
 
-    // Czas jazdy od odbioru pojazdu do dojazdu; null dla tras bez zapisanych czasów
+    // Zwraca czas jazdy do celu w minutach
     @JsonIgnore
     public Long getDrivingMinutes() {
         return startedAt == null || arrivedAt == null ? null : Duration.between(startedAt, arrivedAt).toMinutes();

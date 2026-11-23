@@ -5,6 +5,6 @@ public enum VehicleStatus {
     W_TRASIE,
     LADOWANIE,
     SERWIS,
-    // Pojazd w bazie z niską baterią, wszystkie ładowarki bazy zajęte; nie bierze udziału w planowaniu tras
+    // Czeka na wolną ładowarkę w bazie
     OCZEKUJE_NA_LADOWANIE
 }

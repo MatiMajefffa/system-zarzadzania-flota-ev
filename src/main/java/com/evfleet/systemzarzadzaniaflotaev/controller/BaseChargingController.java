@@ -21,41 +21,42 @@ public class BaseChargingController {
     public record AssignTaskRequest(Long vehicleId, String employeeId) {
     }
 
-    // Zajętość ładowarek i kolejka w każdej bazie (panel menedżera)
+    // Zwraca zajętość ładowarek i kolejkę w każdej bazie
     @GetMapping("/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<BaseChargingService.BaseChargingStatus>> getStatus() {
         return ResponseEntity.ok(baseChargingService.getStatus());
     }
 
-    // Zlecenie kierowcy podstawienia auta z kolejki pod ładowarkę
+    // Zleca kierowcy podłączenie pojazdu do ładowarki
     @PostMapping("/tasks")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> assignTask(@RequestBody AssignTaskRequest request) {
         return handle(() -> baseChargingService.assignTask(request.vehicleId(), request.employeeId()));
     }
 
+    // Anuluje zlecenie podłączenia
     @PostMapping("/tasks/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> cancelTask(@PathVariable Long id) {
         return handle(() -> baseChargingService.cancelTask(id));
     }
 
-    // Zadania podłączenia zalogowanego kierowcy
+    // Zwraca zadania podłączenia zalogowanego kierowcy
     @GetMapping("/tasks/mine")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<List<BaseChargingService.ChargingTaskDto>> getMyTasks() {
         return ResponseEntity.ok(baseChargingService.getTasksForDriver(String.valueOf(SecurityUtils.getCurrentUserId())));
     }
 
-    // Kierowca potwierdza, że podłączył pojazd do ładowarki
+    // Potwierdza podłączenie pojazdu przez kierowcę
     @PostMapping("/tasks/{id}/complete")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<?> completeTask(@PathVariable Long id) {
         return handle(() -> baseChargingService.completeTask(id, String.valueOf(SecurityUtils.getCurrentUserId())));
     }
 
-    // Komunikat błędu (np. "wszystkie ładowarki zajęte") trafia do panelu jako pole message
+    // Wykonuje akcję i zamienia błąd na odpowiedź z komunikatem
     private ResponseEntity<?> handle(java.util.function.Supplier<Object> action) {
         try {
             return ResponseEntity.ok(action.get());

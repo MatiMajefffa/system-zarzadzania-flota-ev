@@ -34,7 +34,7 @@ public class ChargingStation {
     @Column(columnDefinition = "geometry(Point, 4326)", nullable = false)
     private Point location;
 
-    // Identyfikator w źródle danych, np. EIPA-240 (baza z EIPA) albo OCM-12345; null dla stacji testowych
+    // Identyfikator stacji w EIPA albo OCM
     @Column(unique = true)
     private String externalId;
 
@@ -47,15 +47,16 @@ public class ChargingStation {
 
     private LocalDateTime statusUpdatedAt;
 
-    // Typowa cena za kWh na stacji (mediana cen punktów z EIPA); brak = cena nieznana
+    // Cena za kWh
     private Double pricePerKWh;
 
-    // Identyfikatory punktów ładowania EIPA tej lokalizacji, potrzebne do dopasowania danych dynamicznych
+    // Punkty ładowania EIPA tej stacji
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "charging_station_points", joinColumns = @JoinColumn(name = "station_id"))
     @Column(name = "eipa_point_id")
     private Set<Long> eipaPointIds = new HashSet<>();
 
+    // Ustawia status stacji i liczbę wolnych punktów
     public void applyStatus(StationStatus newStatus, Integer free, Integer total, LocalDateTime updatedAt) {
         this.status = newStatus;
         this.freePoints = free;

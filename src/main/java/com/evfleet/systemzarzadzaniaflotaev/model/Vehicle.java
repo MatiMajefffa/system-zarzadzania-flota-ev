@@ -37,28 +37,27 @@ public class Vehicle {
     @Column(nullable = false)
     private VehicleStatus status;
 
-    // === NOWE POLA DLA ZARZĄDZANIA TRASAMI I FLOTĄ ===
 
     @Column(name = "is_blocked")
-    private Boolean isBlocked = false; // Czy pojazd jest zablokowany przez menedżera
+    private Boolean isBlocked = false; // Blokada przez menedżera
 
     @Column(name = "total_mileage")
-    private Double totalMileage = 0.0; // Przebieg całkowity pojazdu
+    private Double totalMileage = 0.0; // Przebieg [km]
 
     @Column(name = "current_base")
-    private String currentBase = "Baza Katowice"; // Miejsce, w którym aktualnie znajduje się pojazd
+    private String currentBase = "Baza Katowice"; // Baza pojazdu
 
-    // Symulacja ładowania (puste, gdy pojazd się nie ładuje)
+    // Stan ładowania w bazie
     private Integer chargingStartSoc;
     private LocalDateTime chargingStartedAt;
     private LocalDateTime chargingEndsAt;
 
-    // Największa moc, jaką pojazd przyjmuje przy ładowaniu; brak wartości = domyślna dla typu pojazdu
+    // Maksymalna moc ładowania [kW]
     private Double maxChargingPowerKW;
 
-    // Średnie zużycie energii w normalnej temperaturze [kWh/km]; brak wartości = domyślne dla typu pojazdu
+    // Zużycie energii [kWh/km]
     private Double consumptionKWhPerKm;
 
-    // Od kiedy pojazd czeka w kolejce do ładowarki w bazie (kolejność kolejki)
+    // Od kiedy pojazd czeka na ładowarkę
     private LocalDateTime chargingQueuedAt;
 }

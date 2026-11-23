@@ -2,11 +2,12 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet'
 import L from 'leaflet';
 import { Paper, Typography, Box, Chip } from '@mui/material';
 
-// Standardowe ikony Leafleta dla pojazdów
+// Ikony znaczników Leaflet
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 
+// Ustawia domyślne ikony znaczników
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
     iconUrl: markerIcon,
@@ -14,7 +15,7 @@ L.Icon.Default.mergeOptions({
     shadowUrl: markerShadow,
 });
 
-// Własna ikona dla Stacji Ładowania (Zielony znacznik)
+// Zielona ikona stacji ładowania
 const stationIcon = new L.Icon({
     iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
     shadowUrl: markerShadow,
@@ -24,8 +25,10 @@ const stationIcon = new L.Icon({
     shadowSize: [41, 41]
 });
 
+// Środek mapy (Katowice)
 const SILESIA_CENTER = [50.2649, 19.0238];
 
+// Mapa pojazdów, stacji i trasy
 export default function FleetMap({ vehicles = [], stations = [], routeGeometry = null }) {
     return (
         <Paper elevation={3} sx={{ p: 2, mb: 4, borderRadius: 2 }}>
@@ -43,7 +46,7 @@ export default function FleetMap({ vehicles = [], stations = [], routeGeometry =
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
 
-                    {/* Markery Pojazdów */}
+                    {/* Znaczniki pojazdów */}
                     {vehicles.map((v) => {
                         const lat = v.latitude || 50.2649 + (v.id * 0.02);
                         const lng = v.longitude || 19.0238 + (v.id * 0.03);
@@ -60,7 +63,7 @@ export default function FleetMap({ vehicles = [], stations = [], routeGeometry =
                         );
                     })}
 
-                    {/* Markery Stacji Ładowania */}
+                    {/* Znaczniki stacji ładowania */}
                     {stations.map((s) => (
                         <Marker key={`station-${s.id}`} position={[s.latitude, s.longitude]} icon={stationIcon}>
                             <Popup>
@@ -80,7 +83,7 @@ export default function FleetMap({ vehicles = [], stations = [], routeGeometry =
                         </Marker>
                     ))}
 
-                    {/* Polilinia wyznaczonej trasy */}
+                    {/* Linia trasy */}
                     {routeGeometry && (
                         <Polyline positions={routeGeometry} color="#1976d2" weight={5} opacity={0.8} />
                     )}

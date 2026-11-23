@@ -11,6 +11,7 @@ import java.util.List;
 @Repository
 public interface ChargingStationRepository extends JpaRepository<ChargingStation, Long> {
 
+    // Zwraca stacje w promieniu od punktu
     @Query(value = "SELECT * FROM charging_stations cs WHERE ST_DWithin(cs.location::geography, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, :radiusInMeters)", nativeQuery = true)
     List<ChargingStation> findStationsWithinRadius(
             @Param("latitude") Double latitude,
@@ -18,15 +19,17 @@ public interface ChargingStationRepository extends JpaRepository<ChargingStation
             @Param("radiusInMeters") Double radiusInMeters
     );
 
+    // Zwraca stacje w korytarzu wzdłuż trasy
     @Query(value = "SELECT * FROM charging_stations cs WHERE ST_DWithin(cs.location::geography, ST_GeogFromText(:lineWkt), :corridorMeters)", nativeQuery = true)
     List<ChargingStation> findStationsAlongLine(
             @Param("lineWkt") String lineWkt,
             @Param("corridorMeters") Double corridorMeters
     );
 
+    // Sprawdza, czy są stacje z danego źródła
     boolean existsByExternalIdStartingWith(String prefix);
 
-    // Jedno zapytanie zamiast osobnego dociągania punktów dla każdej stacji
+    // Zwraca stacje EIPA razem z ich punktami
     @Query("SELECT DISTINCT s FROM ChargingStation s LEFT JOIN FETCH s.eipaPointIds WHERE s.externalId LIKE 'EIPA-%'")
     List<ChargingStation> findEipaStationsWithPoints();
 }

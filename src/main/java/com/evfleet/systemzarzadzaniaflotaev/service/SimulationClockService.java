@@ -9,44 +9,42 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Zegar symulacji przejazdów z przyspieszeniem, które menedżer może zmieniać w trakcie działania.
- * Czas symulacji między dwiema chwilami to suma odcinków, z których każdy biegnie z prędkością
- * obowiązującą w danym okresie, więc wynik zależy tylko od historii zmian i jest powtarzalny.
- */
+// Zegar symulacji przejazdów ze zmiennym przyspieszeniem
 @Service
 public class SimulationClockService {
 
     public static final double MIN_SPEED = 1;
     public static final double MAX_SPEED = 600;
 
-    // Data, od której obowiązuje prędkość domyślna, gdy nikt jej jeszcze nie zmieniał
+    // Początek obowiązywania prędkości domyślnej
     private static final LocalDateTime BEGINNING = LocalDateTime.of(2000, 1, 1, 0, 0);
 
     private final SimulationSpeedChangeRepository repository;
     private final double defaultSpeed;
 
-    // Historia zmian rzadko się zmienia, a odczytywana jest przy każdym zapytaniu o pozycję.
-    // Odświeżana co kilka sekund, żeby zmiana z innej instancji aplikacji też była widoczna.
+    // Zapamiętana historia zmian przyspieszenia
     private static final Duration CACHE_TTL = Duration.ofSeconds(10);
     private volatile List<SimulationSpeedChange> changes;
     private volatile LocalDateTime loadedAt = LocalDateTime.MIN;
 
+    // Tworzy zegar z prędkością domyślną z konfiguracji
     public SimulationClockService(SimulationSpeedChangeRepository repository,
                                   @Value("${application.simulation.driving-speed}") double defaultSpeed) {
         this.repository = repository;
         this.defaultSpeed = defaultSpeed;
     }
 
+    // Zwraca aktualne przyspieszenie
     public double getCurrentSpeed() {
         List<SimulationSpeedChange> history = history();
         return history.get(history.size() - 1).getSpeed();
     }
 
+    // Zapisuje nowe przyspieszenie
     public synchronized double setSpeed(double speed) {
         double clamped = Math.clamp(speed, MIN_SPEED, MAX_SPEED);
         if (repository.count() == 0) {
-            // Zapis prędkości domyślnej, żeby trasy sprzed pierwszej zmiany liczyły się jak dotąd
+            // Zapisuje prędkość domyślną przy pierwszej zmianie
             repository.save(new SimulationSpeedChange(BEGINNING, defaultSpeed));
         }
         repository.save(new SimulationSpeedChange(LocalDateTime.now(), clamped));
@@ -54,7 +52,7 @@ public class SimulationClockService {
         return clamped;
     }
 
-    // Ile sekund symulacji upłynęło między dwiema chwilami czasu rzeczywistego
+    // Zwraca czas symulacji między dwiema chwilami
     public double simulatedSeconds(LocalDateTime from, LocalDateTime to) {
         if (!to.isAfter(from)) {
             return 0;
@@ -73,10 +71,7 @@ public class SimulationClockService {
         return total;
     }
 
-    /**
-     * Chwila czasu rzeczywistego, w której od "from" upłynie podany czas symulacji.
-     * Przyszłość liczona jest z obecnym przyspieszeniem, więc po jego zmianie ETA się przelicza.
-     */
+    // Zwraca godzinę, o której upłynie podany czas symulacji
     public LocalDateTime realTimeAfter(LocalDateTime from, double simulatedSeconds) {
         List<SimulationSpeedChange> history = history();
         double remaining = simulatedSeconds;
@@ -100,6 +95,7 @@ public class SimulationClockService {
         return cursor.plus(Duration.ofMillis((long) (remaining / getCurrentSpeed() * 1000)));
     }
 
+    // Zwraca historię zmian przyspieszenia, odświeżaną co 10 s
     private List<SimulationSpeedChange> history() {
         List<SimulationSpeedChange> cached = changes;
         if (cached == null || loadedAt.plus(CACHE_TTL).isBefore(LocalDateTime.now())) {

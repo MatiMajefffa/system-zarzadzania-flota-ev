@@ -6,10 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Koszt trasy (tam i z powrotem) wyliczony przy planowaniu i zapisany w chwili zlecenia,
- * żeby późniejsze zmiany cen na stacjach nie zmieniały kosztu zleconych tras. Kwoty w złotych.
- */
+// Koszt trasy zapisany przy zleceniu [zł]
 @Embeddable
 @Getter
 @Setter
@@ -31,7 +28,7 @@ public class PlannedRouteCost {
     @Column(name = "planned_low_soc_penalty_pln")
     private Double lowSocPenaltyPln;
 
-    // Energia do uzupełnienia w bazie po powrocie i pobrana na stacjach po drodze [kWh]
+    // Energia z bazy i ze stacji po drodze [kWh]
     @Column(name = "planned_depot_kwh")
     private Double depotKWh;
 

@@ -18,6 +18,7 @@ public class BaseController {
 
     private final BaseLocationRepository baseLocationRepository;
 
+    // Zwraca listę baz
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<BaseLocation>> getAllBases() {

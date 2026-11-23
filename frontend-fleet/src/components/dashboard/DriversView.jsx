@@ -13,13 +13,17 @@ import RouteStatusChip from './RouteStatusChip';
 import SimulationSpeedControl from './SimulationSpeedControl';
 import RoutePlanDetails from './RoutePlanDetails';
 
+// Etykieta i limit długości wiadomości
 const NO_BASE_LABEL = 'Bez przypisanej bazy';
 const MAX_MESSAGE_LENGTH = 900;
 
+// Zwraca godzinę w formacie HH:MM
 const formatTime = (value) => new Date(value).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
+// Zwraca imię i nazwisko kierowcy
 const getDriverName = (driver) => (driver.firstName ? `${driver.firstName} ${driver.lastName}` : driver.email);
 
+// Przesuwa mapę do wskazanej pozycji
 function MapFocus({ target }) {
     const map = useMap();
     useEffect(() => {
@@ -28,6 +32,7 @@ function MapFocus({ target }) {
     return null;
 }
 
+// Okno planowania i zlecania trasy kierowcy
 function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, loading, onPlanRoute, onAssignRoute, onClose, onAssigned }) {
     const [startBase, setStartBase] = useState(defaultBase);
     const [cargoType, setCargoType] = useState('');
@@ -36,6 +41,7 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
     const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
 
+    // Planuje trasę
     const handlePlan = async () => {
         setError('');
         setPlanned(false);
@@ -43,6 +49,7 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
         setPlanned(true);
     };
 
+    // Zleca trasę kierowcy
     const handleAssign = async () => {
         setAssigning(true);
         setError('');
@@ -55,6 +62,7 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
         }
     };
 
+    // Zwraca obsługę zmiany pola formularza
     const updateField = (setter) => (e) => {
         setter(e.target.value);
         setPlanned(false); // Zmiana danych unieważnia wyznaczoną trasę
@@ -100,12 +108,14 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
     );
 }
 
+// Okno wiadomości do kierowcy
 function SendMessageDialog({ driver, onClose, onSent }) {
     const [text, setText] = useState('');
     const [important, setImportant] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
 
+    // Wysyła wiadomość
     const handleSend = async () => {
         setSending(true);
         setError('');
@@ -152,6 +162,7 @@ function SendMessageDialog({ driver, onClose, onSent }) {
     );
 }
 
+// Lista kierowców z zleceniami i mapą pozycji
 export default function DriversView({ drivers, bases, activeRoutes, message, loading, routeResult, onPlanRoute, onAssignRoute, carIcon }) {
     const positions = useDriverPositions();
     const [mapTarget, setMapTarget] = useState(null);
@@ -162,23 +173,29 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
     const [messageTarget, setMessageTarget] = useState(null);
     const [feedback, setFeedback] = useState('');
 
+    // Zwraca aktywną trasę kierowcy
     const routeByDriver = new Map(activeRoutes.map((route) => [String(route.employeeId), route]));
     const getRoute = (driver) => routeByDriver.get(String(driver.id));
+    // Zwraca kierowcę trasy
     const positionByRoute = new Map(positions.map((position) => [position.routeId, position]));
     const getDriverForRoute = (routeId) => drivers.find((driver) => getRoute(driver)?.id === routeId);
 
+    // Pokazuje pozycję kierowcy na mapie
     const showOnMap = (position) => {
         setMapTarget({ ...position });
         mapSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
+    // Zwraca bazę i miasto kierowcy
     const getBase = (driver) => bases.find((base) => Number(base.id) === Number(driver.baseId));
     const getCity = (driver) => getBase(driver)?.name.replace(/^Baza\s+/i, '') ?? NO_BASE_LABEL;
 
+    // Liczy kierowców w trasie, w powrocie i oczekujących
     const routes = drivers.map(getRoute).filter(Boolean);
     const onTheRoad = routes.filter((route) => route.status === 'W_TRAKCIE' && !route.arrivedAt).length;
     const returning = routes.filter((route) => route.arrivedAt).length;
     const waiting = routes.filter((route) => route.status === 'ZLECONA').length;
 
+    // Grupuje kierowców według miast i sortuje grupy
     const visibleDrivers = onlyActive ? drivers.filter(getRoute) : drivers;
     const groups = new Map();
     visibleDrivers.forEach((driver) => {
@@ -197,6 +214,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
 
             {feedback && <Alert severity="success" onClose={() => setFeedback('')}>{feedback}</Alert>}
 
+            {/* Podsumowanie i filtr */}
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip color="success" label={`W trasie: ${onTheRoad}`} />
                 <Chip color="info" label={`Powrót do bazy: ${returning}`} />
@@ -209,6 +227,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                 />
             </Box>
 
+            {/* Mapa pozycji kierowców */}
             <Paper ref={mapSectionRef} sx={{ p: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 1 }}>
                     <Typography variant="h6">Pozycje kierowców w trasie</Typography>
@@ -246,6 +265,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                 </Typography>
             )}
 
+            {/* Tabele kierowców według miast */}
             {sortedGroups.map(([city, cityDrivers]) => (
                 <Paper key={city} sx={{ p: 2 }}>
                     <Typography variant="h6" gutterBottom>{city} ({cityDrivers.length})</Typography>
@@ -313,6 +333,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                 </Paper>
             ))}
 
+            {/* Okno zlecenia trasy */}
             {assignTarget && (
                 <AssignRouteDialog
                     driver={assignTarget}
@@ -331,6 +352,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                 />
             )}
 
+            {/* Okno wiadomości */}
             {messageTarget && (
                 <SendMessageDialog
                     driver={messageTarget}

@@ -1,5 +1,5 @@
 package com.evfleet.systemzarzadzaniaflotaev.dto;
 
-// Czas przejazdu liczony od odbioru pojazdu do dojazdu do celu; null dla tras bez zapisanych czasów
+// Zakończona trasa w historii kierowcy
 public record RouteHistoryDto(Long id, String startAddress, String endAddress, Long durationMinutes) {
 }

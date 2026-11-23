@@ -16,13 +16,14 @@ public class SimulationController {
     public record SpeedDto(double speed) {
     }
 
-    // Przyspieszenie symulacji przejazdów (np. 10 = 30 minut jazdy w 3 minuty)
+    // Zwraca przyspieszenie symulacji
     @GetMapping("/speed")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<SpeedDto> getSpeed() {
         return ResponseEntity.ok(new SpeedDto(clockService.getCurrentSpeed()));
     }
 
+    // Ustawia przyspieszenie symulacji
     @PutMapping("/speed")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<SpeedDto> setSpeed(@RequestBody SpeedDto request) {

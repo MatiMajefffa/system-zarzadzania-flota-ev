@@ -3,6 +3,7 @@ import SyncIcon from '@mui/icons-material/Sync';
 import SearchIcon from '@mui/icons-material/Search';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 
+// Nazwy statusów stacji
 const STATUS_LABELS = {
     WOLNA: 'Wolna',
     ZAJETA: 'Zajęta',
@@ -10,6 +11,7 @@ const STATUS_LABELS = {
     BRAK_DANYCH: 'Brak danych'
 };
 
+// Mapa stacji ładowania i baz z wyszukiwarką
 export default function MapView({
                                     userRole, handleSync, loading, searchAddress, setSearchAddress,
                                     handleSearchByAddress, radiusKm, setRadiusKm, message, centerCoords,
@@ -38,6 +40,7 @@ export default function MapView({
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                     <MapController center={centerCoords} />
 
+                    {/* Znaczniki stacji ładowania */}
                     {stations.map((st) => (
                         st.latitude && st.longitude && (
                             <Marker key={`station-${st.id}`} position={[st.latitude, st.longitude]}>
@@ -54,6 +57,7 @@ export default function MapView({
                         )
                     ))}
 
+                    {/* Znaczniki baz */}
                     {bases.map((baza) => (
                         <Marker key={`base-${baza.id}`} position={[baza.latitude, baza.longitude]} icon={baseIcon}>
                             <Popup>

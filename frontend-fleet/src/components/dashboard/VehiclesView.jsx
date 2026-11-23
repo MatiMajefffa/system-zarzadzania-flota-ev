@@ -13,11 +13,14 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { formatPln } from './routeFormat';
 import BaseChargingPanel from './BaseChargingPanel';
 
+// Nazwy typów pojazdów i statusów tras
 const VEHICLE_TYPE_LABELS = { OSOBOWY: 'Osobowy', MALY_DOSTAWCZAK: 'Mały dostawczy', DUZY_DOSTAWCZAK: 'Duży dostawczy' };
 const ROUTE_STATUS_LABELS = { ZLECONA: 'Oczekuje na rozpoczęcie', W_TRAKCIE: 'W trakcie', ZAKONCZONA: 'Zakończona' };
 
+// Zwraca datę i godzinę w krótkim formacie
 const formatDate = (value) => new Date(value).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
 
+// Pokazuje podsumowanie trasy pojazdu
 function RouteSummary({ title, route }) {
     return (
         <>
@@ -39,6 +42,7 @@ function RouteSummary({ title, route }) {
     );
 }
 
+// Formularz zmiany typu i statusu pojazdu
 function VehicleSettingsForm({ vehicle, onSave }) {
     const [vehicleType, setVehicleType] = useState(vehicle.vehicleType ?? '');
     const [status, setStatus] = useState(vehicle.status);
@@ -65,6 +69,7 @@ function VehicleSettingsForm({ vehicle, onSave }) {
     );
 }
 
+// Widok floty: lista pojazdów, ładowarki w bazach i szczegóły pojazdu
 export default function VehiclesView({
                                          message, setMessage, showVehicleForm, setShowVehicleForm, newVehicle,
                                          setNewVehicle, bases, handleAddVehicle, loading, vehicles, setSelectedVehicle,
@@ -72,10 +77,11 @@ export default function VehiclesView({
                                          deleteCode, setDeleteCode, handleDeleteVehicle, baseIcon, handleStartCharging, handleUpdateVehicleSettings,
                                          drivers, activeRoutes, onVehiclesChanged
                                      }) {
-    // Lista odświeża się w tle, więc szczegóły pokazują aktualną baterię i przebieg
+    // Bierze aktualne dane wybranego pojazdu z listy
     const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleSnapshot?.id) ?? selectedVehicleSnapshot;
     const [details, setDetails] = useState(null);
 
+    // Pobiera szczegóły pojazdu po otwarciu okna
     useEffect(() => {
         if (!showVehicleDetails || !selectedVehicle?.id) return undefined;
 
@@ -90,8 +96,10 @@ export default function VehiclesView({
         };
     }, [showVehicleDetails, selectedVehicle?.id, selectedVehicle?.status]);
 
+    // Zwraca przebieg pojazdu w km
     const formatMileage = (vehicle) => `${Math.round(vehicle.totalMileage ?? 0).toLocaleString('pl-PL')} km`;
 
+    // Zwraca opis statusu pojazdu
     const getStatusLabel = (vehicle) => {
         if (vehicle.isBlocked) return 'ZABLOKOWANY';
         if (vehicle.status === 'LADOWANIE' && vehicle.chargingEndsAt) {
@@ -112,6 +120,7 @@ export default function VehiclesView({
                 </Button>
             </Box>
 
+            {/* Formularz nowego pojazdu */}
             {showVehicleForm && (
                 <Paper sx={{ p: 3, backgroundColor: '#fdfdfd' }} elevation={2}>
                     <Typography variant="h6" gutterBottom>Nowy Pojazd EV</Typography>
@@ -147,8 +156,10 @@ export default function VehiclesView({
                 </Paper>
             )}
 
+            {/* Ładowarki w bazach */}
             <BaseChargingPanel drivers={drivers} activeRoutes={activeRoutes} onChanged={onVehiclesChanged} />
 
+            {/* Tabela pojazdów */}
             <TableContainer component={Paper}>
                 <Table sx={{ minWidth: 650 }}>
                     <TableHead sx={{ backgroundColor: '#f0f2f5' }}>
@@ -186,6 +197,7 @@ export default function VehiclesView({
                 </Table>
             </TableContainer>
 
+            {/* Okno szczegółów pojazdu */}
             <Dialog open={showVehicleDetails} onClose={() => setShowVehicleDetails(false)} maxWidth="md" fullWidth>
                 {selectedVehicle && (
                     <>
@@ -223,6 +235,7 @@ export default function VehiclesView({
                                         label="Wyklucz z algorytmu (Zablokuj)"
                                         sx={{ mt: 2 }}
                                     />
+                                    {/* Usuwanie zablokowanego pojazdu */}
                                     {selectedVehicle.isBlocked && (
                                         <Box sx={{ mt: 3, p: 2, border: '1px dashed #d32f2f', borderRadius: 2, backgroundColor: '#fff5f5' }}>
                                             <Typography variant="subtitle2" color="error" gutterBottom>
@@ -269,6 +282,7 @@ export default function VehiclesView({
                                         )}
                                     </List>
                                 </Grid>
+                                {/* Mapa bazy pojazdu */}
                                 <Grid item xs={12} md={6}>
                                     <Typography variant="subtitle2" gutterBottom>Miejsce postoju (Aktualna baza):</Typography>
                                     {(() => {

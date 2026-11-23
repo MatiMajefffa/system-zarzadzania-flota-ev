@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+// Wyznacza trasy przez serwer OSRM
 @Service
 public class RouteService {
 
@@ -15,9 +16,7 @@ public class RouteService {
     private final String OSRM_URL = "http://localhost:5000";
     private static final double MAX_DISTANCE_FROM_ROAD_METERS = 2000;
 
-    /**
-     * Wyznacza bazową trasę między punktem początkowym a końcowym przez OSRM
-     */
+    // Wyznacza trasę z punktu startowego do celu
     public RouteResponseDto.Route getRoute(double startLon, double startLat, double endLon, double endLat) {
         String url = String.format(Locale.US, "%s/route/v1/driving/%.6f,%.6f;%.6f,%.6f?geometries=geojson&overview=full",
                 OSRM_URL, startLon, startLat, endLon, endLat);
@@ -25,7 +24,7 @@ public class RouteService {
         try {
             RouteResponseDto response = restClient.get()
                     .uri(url)
-                    .header("Accept-Encoding", "identity") // Wyłącza oczekiwanie na skompresowany plik zip/gzip
+                    .header("Accept-Encoding", "identity") // Pobiera odpowiedź bez kompresji
                     .retrieve()
                     .body(RouteResponseDto.class);
 
@@ -41,7 +40,7 @@ public class RouteService {
         }
     }
 
-    // Mapa OSRM obejmuje tylko śląskie, więc punkt spoza niej zostaje przesunięty na daleką drogę
+    // Sprawdza, czy punkty trasy leżą w obsługiwanym obszarze
     private void ensureInsideServiceArea(RouteResponseDto response) {
         boolean outside = response.getWaypoints() != null && response.getWaypoints().stream()
                 .anyMatch(waypoint -> waypoint.getDistance() != null && waypoint.getDistance() > MAX_DISTANCE_FROM_ROAD_METERS);
@@ -50,21 +49,17 @@ public class RouteService {
         }
     }
 
-    /**
-     * Wyznacza trasę przez przystanki ładowania; punkty podawane jako [długość, szerokość]
-     */
+    // Wyznacza trasę przez podane punkty
     public RouteResponseDto.Route getRouteThroughPoints(List<double[]> points) {
         return fetchRouteThroughPoints(points, "");
     }
 
-    /**
-     * Jak getRouteThroughPoints, ale z czasem i dystansem między każdą parą punktów geometrii,
-     * potrzebnymi do symulacji przejazdu (szybciej na drogach szybkiego ruchu, wolniej w mieście)
-     */
+    // Wyznacza trasę przez punkty z czasami fragmentów drogi
     public RouteResponseDto.Route getTimedRouteThroughPoints(List<double[]> points) {
         return fetchRouteThroughPoints(points, "&annotations=duration,distance");
     }
 
+    // Pobiera trasę przez punkty z OSRM
     private RouteResponseDto.Route fetchRouteThroughPoints(List<double[]> points, String extraParams) {
         String coordinates = points.stream()
                 .map(point -> String.format(Locale.US, "%.6f,%.6f", point[0], point[1]))
@@ -74,7 +69,7 @@ public class RouteService {
         try {
             RouteResponseDto response = restClient.get()
                     .uri(url)
-                    .header("Accept-Encoding", "identity") // Wyłącza oczekiwanie na skompresowany plik zip/gzip
+                    .header("Accept-Encoding", "identity") // Pobiera odpowiedź bez kompresji
                     .retrieve()
                     .body(RouteResponseDto.class);
 

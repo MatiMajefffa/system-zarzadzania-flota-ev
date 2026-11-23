@@ -16,11 +16,11 @@ public class DriverNotification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ID kierowcy, do którego skierowane jest powiadomienie
+    // Kierowca, do którego trafia powiadomienie
     @Column(nullable = false)
     private String employeeId;
 
-    // Zlecona trasa, której dotyczy powiadomienie
+    // Trasa, której dotyczy powiadomienie
     private Long routeId;
 
     @Column(nullable = false, length = 1000)
@@ -28,6 +28,6 @@ public class DriverNotification {
 
     private String type = "ZLECENIE_TRASY";
     private String vehicleRegistration;
-    private String status = "NIEODCZYTANY"; // NIEODCZYTANY, ODCZYTANY
+    private String status = "NIEODCZYTANY"; // NIEODCZYTANY albo ODCZYTANY
     private LocalDateTime createdAt = LocalDateTime.now();
 }

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 
+// Okno zgłoszenia problemu na trasie
 export default function ReportDialog({ onClose, onSent }) {
     const [description, setDescription] = useState('');
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
 
+    // Wysyła zgłoszenie
     const handleSend = async () => {
         setSending(true);
         setError('');

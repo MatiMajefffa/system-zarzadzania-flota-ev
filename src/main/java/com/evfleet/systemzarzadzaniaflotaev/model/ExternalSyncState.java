@@ -9,10 +9,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * Czas ostatnich pobrań z zewnętrznego źródła. Trzymany w bazie, żeby limit pobrań EIPA
- * był pilnowany także po restarcie aplikacji.
- */
+// Czas ostatniego pobrania danych z zewnętrznego źródła
 @Entity
 @Table(name = "external_sync_state")
 @Getter
@@ -24,7 +21,7 @@ public class ExternalSyncState {
     @Id
     private String name;
 
-    // Ostatnia próba pobrania, także nieudana (każda zużywa limit)
+    // Ostatnia próba pobrania
     private LocalDateTime lastAttemptAt;
 
     private LocalDateTime lastSuccessAt;

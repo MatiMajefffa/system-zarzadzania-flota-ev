@@ -22,9 +22,10 @@ public class AuthenticationService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
 
+    // Rejestruje użytkownika i zwraca token
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // Logika przypisywania roli: jeśli podano sekretny kod "6969", to MANAGER, w przeciwnym razie DRIVER
+        // Nadaje rolę menedżera po podaniu kodu
         Role assignedRole = Role.DRIVER;
         if ("6969".equals(request.secretCode())) {
             assignedRole = Role.MANAGER;
@@ -44,6 +45,7 @@ public class AuthenticationService {
         return new AuthResponse(jwtToken, user.getId());
     }
 
+    // Loguje użytkownika i zwraca token
     public AuthResponse authenticate(AuthRequest request) {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
@@ -56,9 +58,7 @@ public class AuthenticationService {
         return new AuthResponse(jwtToken, user.getId());
     }
 
-    // ==========================================
-    // NOWA METODA: Odzyskiwanie ID po adresie e-mail
-    // ==========================================
+    // Zwraca ID użytkownika po e-mailu
     public Long getIdByEmail(String email) {
         User user = repository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Nie znaleziono użytkownika o takim adresie e-mail."));

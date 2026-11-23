@@ -9,19 +9,17 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
 
-/**
- * Pobiera pliki JSON z Ewidencji Infrastruktury Paliw Alternatywnych (UDT).
- * Dokumentacja formatu: https://eipa.udt.gov.pl/reader/docs
- * Limity UDT: pliki statyczne 10 pobrań na godzinę, plik dynamiczny 240 pobrań na godzinę.
- */
+// Pobiera pliki z danymi stacji z EIPA
 @Component
 public class EipaClient {
 
+    // Pliki danych EIPA
     public enum Dataset {
         POOL("pool"), STATION("station"), POINT("point"), DYNAMIC("dynamic");
 
         private final String path;
 
+        // Tworzy plik danych ze ścieżką w adresie
         Dataset(String path) {
             this.path = path;
         }
@@ -32,23 +30,25 @@ public class EipaClient {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    // Tworzy klienta z adresem i tokenem EIPA
     public EipaClient(@Value("${application.eipa.base-url}") String baseUrl,
                       @Value("${application.eipa.token:}") String token) {
         this.baseUrl = baseUrl;
         this.token = token == null ? "" : token.trim();
 
-        // Pliki mają kilka MB, więc dłuższy limit odczytu
+        // Ustawia limity czasu połączenia
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(10_000);
         factory.setReadTimeout(120_000);
         this.restTemplate = new RestTemplate(factory);
     }
 
+    // Sprawdza, czy ustawiono token EIPA
     public boolean isConfigured() {
         return !token.isEmpty();
     }
 
-    // Zwraca tablicę "data" z pliku
+    // Pobiera plik EIPA i zwraca jego dane
     public JsonNode fetch(Dataset dataset) {
         if (!isConfigured()) {
             throw new IllegalStateException("Brak tokenu EIPA (application.eipa.token)");

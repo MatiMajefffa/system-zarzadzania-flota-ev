@@ -3,16 +3,19 @@ import { Alert, Box, Button, Chip, Paper, TextField, Typography } from '@mui/mat
 import DeleteIcon from '@mui/icons-material/Delete';
 import WarningIcon from '@mui/icons-material/Warning';
 
+// Maksymalna długość zgłoszenia
 const MAX_DESCRIPTION_LENGTH = 1000;
 
+// Zwraca nagłówki z tokenem
 const authHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('token')}`
 });
 
+// Nazwy statusów zgłoszeń
 const STATUS_LABELS = { NIEODCZYTANY: 'Nowe', ODCZYTANY: 'Odczytane przez menedżera' };
 
-// Zgłoszenia zalogowanego kierowcy; null przy błędzie
+// Pobiera zgłoszenia zalogowanego kierowcy
 const loadReports = async () => {
     try {
         const response = await fetch('/api/reports/mine', { headers: authHeaders() });
@@ -23,6 +26,7 @@ const loadReports = async () => {
     }
 };
 
+// Formularz i historia zgłoszeń kierowcy
 export default function DriverReportsView({ canReport }) {
     const [reports, setReports] = useState([]);
     const [description, setDescription] = useState('');
@@ -30,12 +34,13 @@ export default function DriverReportsView({ canReport }) {
     const [sending, setSending] = useState(false);
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
 
+    // Odświeża listę zgłoszeń
     const fetchReports = async () => {
         const data = await loadReports();
         if (data) setReports(data);
     };
 
-    // Pierwsze pobranie; stan ustawiany dopiero po odpowiedzi i tylko, gdy widok jest nadal wyświetlany
+    // Pobiera zgłoszenia po otwarciu widoku
     useEffect(() => {
         let active = true;
         loadReports().then((data) => {
@@ -44,7 +49,7 @@ export default function DriverReportsView({ canReport }) {
         return () => { active = false; };
     }, []);
 
-    // Wspólna obsługa żądań: pokazuje wynik i odświeża historię; zwraca true po powodzeniu
+    // Wysyła zapytanie, pokazuje wynik i odświeża listę
     const send = async (url, method, body, successText) => {
         setSending(true);
         try {
@@ -65,16 +70,19 @@ export default function DriverReportsView({ canReport }) {
         }
     };
 
+    // Wysyła nowe zgłoszenie
     const handleCreate = async () => {
         if (await send('/api/reports', 'POST', { description }, 'Zgłoszenie wysłane.')) setDescription('');
     };
 
+    // Zapisuje zmienioną treść zgłoszenia
     const handleUpdate = async () => {
         if (await send(`/api/reports/mine/${editing.id}`, 'PUT', { description: editing.text }, 'Zgłoszenie zmienione.')) {
             setEditing({ id: null, text: '' });
         }
     };
 
+    // Usuwa zgłoszenie po potwierdzeniu
     const handleDelete = (id) => {
         if (window.confirm('Czy na pewno chcesz usunąć to zgłoszenie?')) {
             send(`/api/reports/mine/${id}`, 'DELETE', null, 'Zgłoszenie usunięte.');
@@ -87,6 +95,7 @@ export default function DriverReportsView({ canReport }) {
 
             {feedback.text && <Alert severity={feedback.type} onClose={() => setFeedback({ text: '', type: 'info' })}>{feedback.text}</Alert>}
 
+            {/* Formularz zgłoszenia */}
             {canReport ? (
                 <Paper sx={{ p: 3, borderTop: '4px solid #d32f2f' }}>
                     <Typography variant="h6" color="error" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -105,6 +114,7 @@ export default function DriverReportsView({ canReport }) {
                 <Alert severity="info">Formularz zgłoszeń będzie dostępny po odebraniu auta i wysłaniu jego zdjęcia.</Alert>
             )}
 
+            {/* Historia zgłoszeń */}
             <Typography variant="h6">Historia moich zgłoszeń</Typography>
             {reports.length === 0 && <Typography color="text.secondary">Nie masz jeszcze żadnych zgłoszeń.</Typography>}
 

@@ -4,6 +4,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 
+// Lista powiadomień z oznaczaniem jako przeczytane i usuwaniem
 export default function NotificationsView({
                                               notifications: initialNotifications,
                                               apiBasePath = '/api/reports',
@@ -14,17 +15,15 @@ export default function NotificationsView({
     const [receivedNotifications, setReceivedNotifications] = useState(initialNotifications);
     const token = localStorage.getItem('token');
 
-    // Nowa lista z panelu zastępuje lokalne zmiany; aktualizacja w trakcie renderu zamiast w efekcie
-    // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes)
+    // Zastępuje listę po otrzymaniu nowej z panelu
     if (receivedNotifications !== initialNotifications) {
         setReceivedNotifications(initialNotifications);
         setNotifications(initialNotifications);
     }
 
-    // Obsługa zmiany statusu na odczytany (używamy tej samej konwencji co sprawdzony fetch/axios)
+    // Oznacza powiadomienie jako przeczytane
     const handleMarkAsRead = async (id) => {
         try {
-            // Używamy względnej ścieżki /api/... (takiej samej, jak przy usuwaniu, jeśli działało)
             const response = await fetch(`${apiBasePath}/${id}/status?status=ODCZYTANY`, {
                 method: 'PATCH',
                 headers: {
@@ -34,7 +33,7 @@ export default function NotificationsView({
             });
 
             if (response.ok) {
-                // Natychmiastowa zmiana statusu w stanie lokalnym -> kropka i napis znikną
+                // Zmienia status na liście
                 setNotifications(prev =>
                     prev.map(n => String(n.id) === String(id) ? { ...n, status: 'ODCZYTANY' } : n)
                 );
@@ -47,7 +46,7 @@ export default function NotificationsView({
         }
     };
 
-    // Obsługa natychmiastowego usuwania (skoro usuwanie działa, zostawiamy ten mechanizm)
+    // Usuwa powiadomienie
     const handleDelete = async (id) => {
         try {
             const response = await fetch(`${apiBasePath}/${id}`, {
@@ -93,7 +92,7 @@ export default function NotificationsView({
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
                                 <Box sx={{ flexGrow: 1, minWidth: '200px', display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
 
-                                    {/* Czerwona kropeczka - znika od razu po kliknięciu przeczytane */}
+                                    {/* Znacznik nieprzeczytanego */}
                                     {isUnread && (
                                         <FiberManualRecordIcon sx={{ color: 'error.main', fontSize: '14px' }} titleAccess="Nieodczytane powiadomienie" />
                                     )}
@@ -106,7 +105,7 @@ export default function NotificationsView({
                                         <Chip label={`Auto: ${n.vehicleRegistration}`} size="small" variant="outlined" />
                                     )}
 
-                                    {/* Etykieta - zamienia się z "Nieodczytane" na "Odczytane" */}
+                                    {/* Etykieta statusu */}
                                     {isUnread ? (
                                         <Chip label="Nieodczytane" size="small" color="error" />
                                     ) : (

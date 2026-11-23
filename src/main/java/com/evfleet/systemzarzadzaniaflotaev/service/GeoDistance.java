@@ -1,10 +1,13 @@
 package com.evfleet.systemzarzadzaniaflotaev.service;
 
+// Obliczenia odległości na mapie
 final class GeoDistance {
 
+    // Blokuje tworzenie obiektów klasy
     private GeoDistance() {
     }
 
+    // Zwraca odległość między dwoma punktami w km
     static double haversineKm(double lon1, double lat1, double lon2, double lat2) {
         double dLat = Math.toRadians(lat2 - lat1);
         double dLon = Math.toRadians(lon2 - lon1);

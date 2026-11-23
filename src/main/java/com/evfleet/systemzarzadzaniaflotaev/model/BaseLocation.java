@@ -15,7 +15,7 @@ public class BaseLocation {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    private String name; // np. "Baza Katowice"
+    private String name; // Nazwa bazy
 
     @Column(nullable = false)
     private Double latitude; // Szerokość geograficzna
@@ -26,15 +26,17 @@ public class BaseLocation {
     public static final int DEFAULT_CHARGER_COUNT = 2;
     public static final double DEFAULT_CHARGER_POWER_KW = 22.0;
 
-    // Liczba stanowisk ładowania w bazie i ich moc (AC), ustawiane w danych startowych; puste = wartości domyślne
+    // Liczba i moc ładowarek w bazie
     private Integer chargerCount;
 
     private Double chargerPowerKW;
 
+    // Zwraca liczbę ładowarek (domyślnie 2)
     public int effectiveChargerCount() {
         return chargerCount != null && chargerCount >= 0 ? chargerCount : DEFAULT_CHARGER_COUNT;
     }
 
+    // Zwraca moc ładowarek (domyślnie 22 kW)
     public double effectiveChargerPowerKW() {
         return chargerPowerKW != null && chargerPowerKW > 0 ? chargerPowerKW : DEFAULT_CHARGER_POWER_KW;
     }

@@ -16,35 +16,35 @@ public class Report {
     public static final String TYPE_SOS = "SOS";
     public static final String TYPE_ISSUE = "USTERKA";
     public static final String TYPE_ROUTE_STATUS = "STATUS_TRASY";
-    // Ładowarki w bazie: kolejka, zwolnione stanowisko, podłączenie pojazdu
+    // Powiadomienia o ładowarkach w bazie
     public static final String TYPE_BASE_CHARGING = "LADOWARKA_W_BAZIE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Treść zgłoszenia / opis problemu / usterki
+    // Treść zgłoszenia
     @Column(nullable = false, length = 1000)
     private String description;
 
-    // Typ powiadomienia (np. "SOS", "USTERKA", "UWAGA")
+    // Typ zgłoszenia
     private String type;
 
-    // ID lub numer rejestracyjny samochodu, którego dotyczy zgłoszenie
+    // Numer rejestracyjny pojazdu
     private String vehicleRegistration;
 
-    // Kto zgłosił (np. e-mail lub ID pracownika)
+    // ID zgłaszającego
     private String employeeId;
 
-    // Data i godzina zgłoszenia
+    // Data zgłoszenia
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    // Status (np. "NOWY", "W_TOKU", "ROZWIAZANY", "ODCZYTANY")
+    // Status zgłoszenia
     @Builder.Default
     private String status = "NOWY";
 
-    // Automatyczne ustawienie aktualnej daty oraz domyślnego statusu przed zapisem do bazy
+    // Ustawia datę i status przed zapisem
     @PrePersist
     public void prePersist() {
         if (this.createdAt == null) {

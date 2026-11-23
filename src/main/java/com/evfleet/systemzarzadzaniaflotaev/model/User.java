@@ -23,7 +23,6 @@ public class User implements UserDetails {
     @SequenceGenerator(name = "user_seq", sequenceName = "users_id_seq", initialValue = 1000, allocationSize = 1)
     private Long id;
 
-    // DODANE POLA:
     @Column(name = "first_name")
     private String firstName;
 
@@ -46,26 +45,31 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private Role role;
 
+    // Zwraca rolę użytkownika jako uprawnienie
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
     }
 
+    // Zwraca ID jako login
     @Override
     public String getUsername() {
-        // Zwracamy ID jako String, ponieważ tego wymaga interfejs UserDetails
         return String.valueOf(id);
     }
 
+    // Konto nie wygasa
     @Override
     public boolean isAccountNonExpired() { return true; }
 
+    // Konto nie jest blokowane
     @Override
     public boolean isAccountNonLocked() { return true; }
 
+    // Hasło nie wygasa
     @Override
     public boolean isCredentialsNonExpired() { return true; }
 
+    // Konto jest zawsze aktywne
     @Override
     public boolean isEnabled() { return true; }
 

@@ -13,12 +13,13 @@ import java.util.Locale;
 @Slf4j
 public class WeatherService {
 
-    // Temperatura neutralna dla zużycia energii, gdy pogoda jest niedostępna
+    // Temperatura przyjmowana bez danych pogodowych
     private static final double FALLBACK_TEMPERATURE_C = 15.0;
 
     private final RestClient restClient;
     private final String weatherUrl;
 
+    // Tworzy klienta serwisu pogodowego
     public WeatherService(@Value("${application.weather.url}") String weatherUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(3));
@@ -27,6 +28,7 @@ public class WeatherService {
         this.weatherUrl = weatherUrl;
     }
 
+    // Zwraca aktualną temperaturę w punkcie
     public double getCurrentTemperature(Double latitude, Double longitude) {
         if (latitude == null || longitude == null) {
             return FALLBACK_TEMPERATURE_C;
@@ -46,9 +48,11 @@ public class WeatherService {
         return FALLBACK_TEMPERATURE_C;
     }
 
+    // Odpowiedź serwisu Open-Meteo
     private record OpenMeteoResponse(Current current) {
     }
 
+    // Aktualna temperatura z Open-Meteo
     private record Current(Double temperature_2m) {
     }
 }
