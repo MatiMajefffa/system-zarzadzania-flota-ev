@@ -19,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,12 +38,6 @@ public class VehicleService {
                 .collect(Collectors.toList());
     }
 
-    // Pobranie pojazdu po ID jako DTO
-    public Optional<VehicleDto> getVehicleById(Long id) {
-        return vehicleRepository.findById(id)
-                .map(this::convertToDto);
-    }
-
     // Zapisanie nowego pojazdu na podstawie DTO
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         if (vehicleDto.getId() == null && vehicleRepository.existsByRegistrationNumber(vehicleDto.getRegistrationNumber())) {
@@ -61,20 +54,6 @@ public class VehicleService {
         vehicleRepository.deleteById(id);
     }
 
-    // Pobierz pojazdy filtrowane po statusie
-    public List<VehicleDto> getVehiclesByStatus(VehicleStatus status) {
-        return vehicleRepository.findByStatus(status).stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
-    }
-
-    // Pobierz pojazdy z niskim stanem baterii (poniżej zadanego progu)
-    public List<VehicleDto> getLowBatteryVehicles(Integer threshold) {
-        return vehicleRepository.findByStateOfChargeLessThan(threshold).stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
-    }
-
     // === NOWE METODY DLA CYKLU ŻYCIA TRASY ===
 
     // Zmienia status zablokowania pojazdu (Menedżer)
@@ -85,23 +64,6 @@ public class VehicleService {
         // Zabezpieczenie przed nullem, jeśli w bazie było puste pole
         boolean currentBlockStatus = vehicle.getIsBlocked() != null ? vehicle.getIsBlocked() : false;
         vehicle.setIsBlocked(!currentBlockStatus);
-
-        Vehicle updatedVehicle = vehicleRepository.save(vehicle);
-        return convertToDto(updatedVehicle);
-    }
-
-    // Zwraca auto do bazy i ustawia je jako dostępne (Kierowca)
-    public VehicleDto returnVehicle(Long id, String baseName) {
-        Vehicle vehicle = vehicleRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Nie znaleziono pojazdu o ID: " + id));
-
-        // Pojazd zarezerwowany pod zlecenie zwalnia się tylko przez zakończenie lub anulowanie tej trasy
-        if (routeRepository.existsByVehicleIdAndStatusIn(id, RouteEntity.ACTIVE_STATUSES)) {
-            return convertToDto(vehicle);
-        }
-
-        vehicle.setStatus(VehicleStatus.DOSTEPNY);
-        vehicle.setCurrentBase(baseName);
 
         Vehicle updatedVehicle = vehicleRepository.save(vehicle);
         return convertToDto(updatedVehicle);

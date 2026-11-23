@@ -27,11 +27,4 @@ public class UserController {
         List<User> drivers = userRepository.findByRole(Role.DRIVER);
         return ResponseEntity.ok(drivers);
     }
-
-    // Pobieranie wszystkich użytkowników systemu (opcjonalnie dla Administratora)
-    @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<User>> getAllUsers() {
-        return ResponseEntity.ok(userRepository.findAll());
-    }
 }

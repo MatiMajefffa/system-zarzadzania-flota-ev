@@ -28,29 +28,6 @@ public class VehicleController {
         return ResponseEntity.ok(vehicleService.getAllVehicles());
     }
 
-    // Pobieranie pojazdu po ID
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
-    public ResponseEntity<VehicleDto> getVehicleById(@PathVariable Long id) {
-        return vehicleService.getVehicleById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    // Pobieranie pojazdów po statusie (np. /api/vehicles/status/AVAILABLE)
-    @GetMapping("/status/{status}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
-    public ResponseEntity<List<VehicleDto>> getVehiclesByStatus(@PathVariable VehicleStatus status) {
-        return ResponseEntity.ok(vehicleService.getVehiclesByStatus(status));
-    }
-
-    // Pobieranie pojazdów z niskim stanem baterii (np. /api/vehicles/low-battery?threshold=20)
-    @GetMapping("/low-battery")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
-    public ResponseEntity<List<VehicleDto>> getLowBatteryVehicles(@RequestParam(defaultValue = "20") Integer threshold) {
-        return ResponseEntity.ok(vehicleService.getLowBatteryVehicles(threshold));
-    }
-
     // Dodawanie / Zapisywanie pojazdu
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
@@ -96,12 +73,5 @@ public class VehicleController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<VehicleDto> startCharging(@PathVariable Long id) {
         return ResponseEntity.ok(vehicleService.startCharging(id));
-    }
-
-    // Ręczny zwrot pojazdu do bazy; kierowca zwraca pojazd przez zakończenie zleconej trasy
-    @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<VehicleDto> returnVehicle(@PathVariable Long id, @RequestParam String baseName) {
-        return ResponseEntity.ok(vehicleService.returnVehicle(id, baseName));
     }
 }
