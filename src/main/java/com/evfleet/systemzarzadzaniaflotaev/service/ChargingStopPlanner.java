@@ -10,10 +10,7 @@ import java.util.Optional;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
 
-/**
- * Dobiera przystanki ładowania na trasie do celu tak, aby pojazd dojechał i wrócił do bazy
- * z rezerwą energii. Szuka najmniejszej liczby postojów: 0, potem 1, potem 2.
- */
+
 @Component
 public class ChargingStopPlanner {
 
