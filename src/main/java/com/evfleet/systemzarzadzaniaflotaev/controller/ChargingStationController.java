@@ -1,14 +1,17 @@
 package com.evfleet.systemzarzadzaniaflotaev.controller;
 
 import com.evfleet.systemzarzadzaniaflotaev.dto.ChargingStationDto;
+import com.evfleet.systemzarzadzaniaflotaev.dto.StationSyncResultDto;
 import com.evfleet.systemzarzadzaniaflotaev.service.ChargingStationService;
 import com.evfleet.systemzarzadzaniaflotaev.service.ChargingStationSyncService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/charging-stations")
@@ -26,9 +29,14 @@ public class ChargingStationController {
 
     @PostMapping("/sync")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
-    public ResponseEntity<Integer> syncExternalStations() {
-        int savedCount = syncService.fetchAndSaveExternalStations();
-        return ResponseEntity.ok(savedCount);
+    public ResponseEntity<?> syncExternalStations() {
+        try {
+            StationSyncResultDto result = syncService.syncStations();
+            return ResponseEntity.ok(result);
+        } catch (ResponseStatusException e) {
+            // Treść błędu (np. limit pobrań EIPA) trafia do komunikatu w panelu menedżera
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
     }
 
     @GetMapping("/nearby")

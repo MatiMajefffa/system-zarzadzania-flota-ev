@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Setter
 public class ChargingStationDto {
@@ -19,6 +21,18 @@ public class ChargingStationDto {
     private Double powerKW;
 
     private Boolean isAvailable;
+
+    // WOLNA, ZAJETA, NIEDOSTEPNA albo BRAK_DANYCH
+    private String status;
+
+    private Integer freePoints;
+
+    private Integer totalPoints;
+
+    private LocalDateTime statusUpdatedAt;
+
+    // EIPA, OCM albo TEST
+    private String source;
 
     @NotNull(message = "Szerokość geograficzna jest wymagana")
     private Double latitude;

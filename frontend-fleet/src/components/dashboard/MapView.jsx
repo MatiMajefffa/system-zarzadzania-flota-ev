@@ -4,6 +4,13 @@ import SyncIcon from '@mui/icons-material/Sync';
 import SearchIcon from '@mui/icons-material/Search';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 
+const STATUS_LABELS = {
+    WOLNA: 'Wolna',
+    ZAJETA: 'Zajęta',
+    NIEDOSTEPNA: 'Niedostępna',
+    BRAK_DANYCH: 'Brak danych'
+};
+
 export default function MapView({
                                     userRole, handleSync, loading, searchAddress, setSearchAddress,
                                     handleSearchByAddress, radiusKm, setRadiusKm, message, centerCoords,
@@ -14,7 +21,7 @@ export default function MapView({
             <Paper sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
                 {userRole === 'MANAGER' && (
                     <Button variant="contained" color="success" startIcon={<SyncIcon />} onClick={handleSync} disabled={loading}>
-                        Pobierz Stacje (OCM)
+                        Pobierz Stacje (EIPA)
                     </Button>
                 )}
                 <Box sx={{ flexGrow: 1 }} />
@@ -38,7 +45,10 @@ export default function MapView({
                                 <Popup>
                                     <strong>{st.name}</strong><br />
                                     Moc: {st.powerKW || 22} kW<br />
-                                    Dostępność: {st.isAvailable ? 'Dostępna' : 'Zajęta'}
+                                    Status: {STATUS_LABELS[st.status] || 'Brak danych'}
+                                    {st.totalPoints > 0 && st.freePoints != null && ` (wolne punkty: ${st.freePoints}/${st.totalPoints})`}<br />
+                                    {st.statusUpdatedAt && <>Aktualizacja: {new Date(st.statusUpdatedAt).toLocaleTimeString('pl-PL')}<br /></>}
+                                    Źródło: {st.source}
                                 </Popup>
                             </Marker>
                         )
