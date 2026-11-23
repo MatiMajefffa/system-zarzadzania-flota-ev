@@ -17,6 +17,7 @@ import com.evfleet.systemzarzadzaniaflotaev.repository.RouteEntityRepository;
 import com.evfleet.systemzarzadzaniaflotaev.repository.UserRepository;
 import com.evfleet.systemzarzadzaniaflotaev.repository.VehicleRepository;
 import com.evfleet.systemzarzadzaniaflotaev.security.SecurityUtils;
+import com.evfleet.systemzarzadzaniaflotaev.service.BaseChargingService;
 import com.evfleet.systemzarzadzaniaflotaev.service.BatterySimulationService;
 import com.evfleet.systemzarzadzaniaflotaev.service.RoutePlanningService;
 import com.evfleet.systemzarzadzaniaflotaev.service.RouteTrackingService;
@@ -49,6 +50,7 @@ public class RouteController {
     private final WeatherService weatherService;
     private final RouteTrackingService routeTrackingService;
     private final BatterySimulationService batterySimulationService;
+    private final BaseChargingService baseChargingService;
 
     // Klasa DTO do żądania przypisania trasy kierowcy
     @Getter
@@ -306,11 +308,8 @@ public class RouteController {
             if (StringUtils.hasText(route.getReturnBaseName())) {
                 vehicle.setCurrentBase(route.getReturnBaseName());
             }
-            if (vehicle.getStateOfCharge() < BatterySimulationService.AUTO_CHARGE_THRESHOLD_PERCENT) {
-                batterySimulationService.startCharging(vehicle);
-            } else {
-                vehicle.setStatus(VehicleStatus.DOSTEPNY);
-            }
+            // Przy niskiej baterii: ładowarka w bazie, jeśli jest wolna, a w przeciwnym razie kolejka
+            baseChargingService.handleReturnedVehicle(vehicle);
             vehicleRepository.save(vehicle);
         });
 

@@ -427,7 +427,16 @@ export default function Dashboard() {
     const handleStartCharging = async (vehicleId) => {
         try {
             const response = await fetch(`/api/vehicles/${vehicleId}/charge`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-            showMessage(response.ok ? 'Rozpoczęto ładowanie pojazdu.' : 'Tego pojazdu nie można teraz ładować.', response.ok ? 'success' : 'error');
+            if (!response.ok) {
+                showMessage(response.status === 409
+                    ? 'Nie można teraz podłączyć pojazdu: brak wolnej ładowarki w bazie albo pojazd nie stoi w bazie.'
+                    : 'Tego pojazdu nie można teraz ładować.', 'error');
+            } else {
+                const vehicle = await response.json();
+                showMessage(vehicle.status === 'OCZEKUJE_NA_LADOWANIE'
+                    ? 'Wszystkie ładowarki w bazie są zajęte: pojazd dodano do kolejki.'
+                    : 'Rozpoczęto ładowanie pojazdu.', vehicle.status === 'OCZEKUJE_NA_LADOWANIE' ? 'warning' : 'success');
+            }
             setShowVehicleDetails(false);
             fetchVehicles();
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
@@ -826,6 +835,7 @@ export default function Dashboard() {
                                 loading={loading} vehicles={vehicles} setSelectedVehicle={setSelectedVehicle} setShowVehicleDetails={setShowVehicleDetails}
                                 showVehicleDetails={showVehicleDetails} selectedVehicle={selectedVehicle} handleToggleBlockVehicle={handleToggleBlockVehicle} handleStartCharging={handleStartCharging} handleUpdateVehicleSettings={handleUpdateVehicleSettings}
                                 deleteCode={deleteCode} setDeleteCode={setDeleteCode} handleDeleteVehicle={handleDeleteVehicle} baseIcon={baseIcon}
+                                drivers={drivers} activeRoutes={activeRoutes} onVehiclesChanged={fetchVehicles}
                             />
                         )}
                         {activeTab === 'trasy' && (

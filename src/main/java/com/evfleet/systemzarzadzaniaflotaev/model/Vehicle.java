@@ -58,4 +58,7 @@ public class Vehicle {
 
     // Średnie zużycie energii w normalnej temperaturze [kWh/km]; brak wartości = domyślne dla typu pojazdu
     private Double consumptionKWhPerKm;
+
+    // Od kiedy pojazd czeka w kolejce do ładowarki w bazie (kolejność kolejki)
+    private LocalDateTime chargingQueuedAt;
 }
