@@ -10,6 +10,8 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import MapIcon from '@mui/icons-material/Map';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { formatChargingStop, formatEta } from './routeFormat';
+import { getPhaseLabel } from './driverPositions';
 
 const formatDuration = (minutes) => {
     if (minutes == null) return '—';
@@ -85,7 +87,7 @@ export default function DriverView({
                                         <Typography variant="body2"><b>Wymagana energia:</b> {assignedRoute.energyRequiredKWh ? assignedRoute.energyRequiredKWh.toFixed(1) : '?'} kWh</Typography>
                                         {assignedRoute.chargingStops.map((stop, index) => (
                                             <Typography key={`${stop.name}-${index}`} variant="body2">
-                                                <b>Postój {index + 1}:</b> {stop.name}, ładowanie ok. {Math.ceil(stop.chargingMinutes)} min
+                                                <b>Postój {index + 1}:</b> {stop.name}, {formatChargingStop(stop)}
                                             </Typography>
                                         ))}
                                         <Button variant="contained" startIcon={<NavigationIcon />} onClick={() => handleStartAssignedRoute(assignedRoute)} sx={{ mt: 1 }}>
@@ -161,6 +163,13 @@ export default function DriverView({
                             </Alert>
                         </Grid>
                     </Grid>
+
+                    {currentLocation?.phase && (
+                        <Alert severity="info" sx={{ mb: 3 }}>
+                            <strong>{getPhaseLabel(currentLocation)}</strong>
+                            {formatEta(currentLocation) && <> · {formatEta(currentLocation)}</>}
+                        </Alert>
+                    )}
 
                     <Box sx={{ p: 2, backgroundColor: '#f5f5f5', borderRadius: 2, mb: 3, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                         {tripStage === 'PICKUP' && (

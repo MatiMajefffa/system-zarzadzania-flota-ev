@@ -16,4 +16,8 @@ public class RouteChargingStop {
     private double longitude;
     private double chargeKWh;
     private double chargingMinutes;
+    // Puste dla tras zapisanych przed dodaniem tych pól
+    private Double chargingPowerKW;
+    private Double arrivalSocPercent;
+    private Double targetSocPercent;
 }

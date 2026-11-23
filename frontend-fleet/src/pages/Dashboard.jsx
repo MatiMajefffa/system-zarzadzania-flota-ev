@@ -199,7 +199,7 @@ export default function Dashboard() {
                 const response = await fetch(`/api/routes/${routeId}/tracking`, { headers: { Authorization: `Bearer ${token}` } });
                 if (!response.ok) return;
                 const { position, path } = await response.json();
-                setCurrentLocation({ lat: position.latitude, lng: position.longitude });
+                setCurrentLocation({ lat: position.latitude, lng: position.longitude, phase: position.phase, eta: position.eta, stationName: position.stationName });
                 setRoutePath(previous => (previous.length === path.length ? previous : path));
             } catch (err) { console.error(err); }
         };

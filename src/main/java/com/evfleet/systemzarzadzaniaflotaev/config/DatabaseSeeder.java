@@ -243,28 +243,29 @@ public class DatabaseSeeder implements CommandLineRunner {
 
         String[] plates = {"SK", "SG", "SZ", "SY", "SO", "ST", "SR", "SD", "SH", "SL"};
 
+        // Model, pojemność baterii [kWh], maksymalna moc ładowania DC [kW] (przybliżone dane producentów)
         Object[][] luxuryCars = {
-                {"Tesla Model S Plaid", 100.0}, {"Mercedes EQS 450+", 108.4},
-                {"Porsche Taycan 4S", 93.4}, {"Audi RS e-tron GT", 93.4},
-                {"BMW i7 xDrive60", 101.7}, {"Lucid Air Grand Touring", 112.0},
-                {"Tesla Model X", 100.0}, {"Mercedes EQE 350", 90.6},
-                {"Porsche Taycan Turbo", 93.4}, {"BMW iX xDrive50", 105.2}
+                {"Tesla Model S Plaid", 100.0, 250.0}, {"Mercedes EQS 450+", 108.4, 200.0},
+                {"Porsche Taycan 4S", 93.4, 270.0}, {"Audi RS e-tron GT", 93.4, 270.0},
+                {"BMW i7 xDrive60", 101.7, 195.0}, {"Lucid Air Grand Touring", 112.0, 300.0},
+                {"Tesla Model X", 100.0, 250.0}, {"Mercedes EQE 350", 90.6, 170.0},
+                {"Porsche Taycan Turbo", 93.4, 270.0}, {"BMW iX xDrive50", 105.2, 195.0}
         };
 
         Object[][] smallVans = {
-                {"Renault Kangoo Van E-Tech", 45.0}, {"Nissan Townstar EV", 44.0},
-                {"Peugeot e-Partner", 50.0}, {"Citroen e-Berlingo Van", 50.0},
-                {"Opel Combo-e Cargo", 50.0}, {"Toyota Proace City Electric", 50.0},
-                {"Fiat E-Doblo", 50.0}, {"Renault Kangoo Maxi Z.E.", 33.0},
-                {"Nissan e-NV200", 40.0}, {"Maxus eDeliver 3", 50.2}
+                {"Renault Kangoo Van E-Tech", 45.0, 80.0}, {"Nissan Townstar EV", 44.0, 75.0},
+                {"Peugeot e-Partner", 50.0, 100.0}, {"Citroen e-Berlingo Van", 50.0, 100.0},
+                {"Opel Combo-e Cargo", 50.0, 100.0}, {"Toyota Proace City Electric", 50.0, 100.0},
+                {"Fiat E-Doblo", 50.0, 100.0}, {"Renault Kangoo Maxi Z.E.", 33.0, 22.0},
+                {"Nissan e-NV200", 40.0, 50.0}, {"Maxus eDeliver 3", 50.2, 45.0}
         };
 
         Object[][] largeVans = {
-                {"Ford E-Transit", 68.0}, {"Mercedes eSprinter", 113.0},
-                {"Fiat E-Ducato", 79.0}, {"Renault Master E-Tech", 52.0},
-                {"Volkswagen e-Crafter", 35.8}, {"Maxus eDeliver 9", 88.5},
-                {"Peugeot e-Boxer", 70.0}, {"Citroen e-Jumper", 70.0},
-                {"Opel Movano-e", 70.0}, {"Iveco eDaily", 111.0}
+                {"Ford E-Transit", 68.0, 115.0}, {"Mercedes eSprinter", 113.0, 115.0},
+                {"Fiat E-Ducato", 79.0, 50.0}, {"Renault Master E-Tech", 52.0, 130.0},
+                {"Volkswagen e-Crafter", 35.8, 40.0}, {"Maxus eDeliver 9", 88.5, 80.0},
+                {"Peugeot e-Boxer", 70.0, 100.0}, {"Citroen e-Jumper", 70.0, 100.0},
+                {"Opel Movano-e", 70.0, 100.0}, {"Iveco eDaily", 111.0, 80.0}
         };
 
         List<Vehicle> fleet = new ArrayList<>();
@@ -275,8 +276,7 @@ public class DatabaseSeeder implements CommandLineRunner {
 
             fleet.add(createVehicle(
                     platePrefix + " 1" + i + "00VIP",
-                    (String) luxuryCars[i][0],
-                    (Double) luxuryCars[i][1],
+                    luxuryCars[i],
                     base,
                     1500.0 + (i * 200),
                     VehicleType.OSOBOWY
@@ -284,8 +284,7 @@ public class DatabaseSeeder implements CommandLineRunner {
 
             fleet.add(createVehicle(
                     platePrefix + " 2" + i + "00VAN",
-                    (String) smallVans[i][0],
-                    (Double) smallVans[i][1],
+                    smallVans[i],
                     base,
                     12500.0 + (i * 1500),
                     VehicleType.MALY_DOSTAWCZAK
@@ -293,8 +292,7 @@ public class DatabaseSeeder implements CommandLineRunner {
 
             fleet.add(createVehicle(
                     platePrefix + " 3" + i + "00TRK",
-                    (String) largeVans[i][0],
-                    (Double) largeVans[i][1],
+                    largeVans[i],
                     base,
                     25000.0 + (i * 3000),
                     VehicleType.DUZY_DOSTAWCZAK
@@ -304,11 +302,13 @@ public class DatabaseSeeder implements CommandLineRunner {
         vehicleRepository.saveAll(fleet);
     }
 
-    private Vehicle createVehicle(String registration, String model, Double battery, String base, Double mileage, VehicleType type) {
+    // spec: model, pojemność baterii [kWh], maksymalna moc ładowania [kW]
+    private Vehicle createVehicle(String registration, Object[] spec, String base, Double mileage, VehicleType type) {
         Vehicle v = new Vehicle();
         v.setRegistrationNumber(registration);
-        v.setModel(model);
-        v.setBatteryCapacityKWh(battery);
+        v.setModel((String) spec[0]);
+        v.setBatteryCapacityKWh((Double) spec[1]);
+        v.setMaxChargingPowerKW((Double) spec[2]);
         v.setStateOfCharge(75 + (int)(Math.random() * 26));
         v.setStatus(VehicleStatus.DOSTEPNY);
         v.setIsBlocked(false);

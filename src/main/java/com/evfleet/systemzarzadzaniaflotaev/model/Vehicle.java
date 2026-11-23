@@ -52,4 +52,7 @@ public class Vehicle {
     private Integer chargingStartSoc;
     private LocalDateTime chargingStartedAt;
     private LocalDateTime chargingEndsAt;
+
+    // Największa moc, jaką pojazd przyjmuje przy ładowaniu; brak wartości = domyślna dla typu pojazdu
+    private Double maxChargingPowerKW;
 }

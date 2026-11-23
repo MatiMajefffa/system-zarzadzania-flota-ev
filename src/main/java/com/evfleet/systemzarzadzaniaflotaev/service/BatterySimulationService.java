@@ -56,6 +56,27 @@ public class BatterySimulationService {
         return getBaseConsumption(vehicle.getVehicleType()) * getTemperatureFactor(temperatureC);
     }
 
+    // Maksymalna moc ładowania DC pojazdu; typowe wartości dla typu, gdy pojazd nie ma jej podanej
+    public static double getMaxChargingPowerKW(Vehicle vehicle) {
+        if (vehicle.getMaxChargingPowerKW() != null && vehicle.getMaxChargingPowerKW() > 0) {
+            return vehicle.getMaxChargingPowerKW();
+        }
+        if (vehicle.getVehicleType() == null) {
+            return 100.0;
+        }
+        return switch (vehicle.getVehicleType()) {
+            case OSOBOWY -> 150.0;
+            case MALY_DOSTAWCZAK -> 80.0;
+            case DUZY_DOSTAWCZAK -> 110.0;
+        };
+    }
+
+    // Ładowanie idzie z mocą słabszego z dwóch: stacji albo pojazdu
+    public static double getEffectiveChargingPowerKW(Double stationPowerKW, double vehicleMaxPowerKW) {
+        double stationPower = stationPowerKW != null && stationPowerKW > 0 ? stationPowerKW : DEFAULT_CHARGER_POWER_KW;
+        return Math.min(stationPower, vehicleMaxPowerKW);
+    }
+
     // Rozlicza przejechany odcinek: energia zużyta, energia z postojów ładowania i przebieg
     public void applyDrive(Vehicle vehicle, Double distanceKm, double temperatureC, double chargedKWh) {
         if (distanceKm == null) {

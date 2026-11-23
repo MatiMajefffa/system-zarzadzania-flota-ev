@@ -2,6 +2,7 @@ import React from 'react';
 import { Box } from '@mui/material';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';
+import { formatEta } from './routeFormat';
 
 const normalizeBaseName = (name) => name.trim().toLowerCase().replace(/^baza\s+/, '');
 
@@ -45,6 +46,7 @@ export default function FleetPositionsView({ vehicles, bases, activeRoutes, driv
                                 {driver && <>Kierowca: {getDriverName(driver)}<br /></>}
                                 {getPhaseLabel(position)}<br />
                                 Postęp: {position.progressPercent}%
+                                {formatEta(position) && <><br />{formatEta(position)}</>}
                             </Popup>
                         </Marker>
                     );

@@ -74,6 +74,15 @@ export default function RoutesView({
         return Number(drv.baseId) === Number(selectedBaseId);
     });
 
+    // Kierowca z aktywnym zleceniem nie może dostać kolejnego (backend też to odrzuca)
+    const activeRouteByDriver = new Map(activeRoutes.map((route) => [String(route.employeeId), route]));
+    const getBusyLabel = (driverId) => {
+        const route = activeRouteByDriver.get(String(driverId));
+        if (!route) return null;
+        return route.startedAt ? 'w trasie' : 'ma przypisane zlecenie';
+    };
+    const allDriversBusy = filteredDrivers.length > 0 && filteredDrivers.every((drv) => getBusyLabel(drv.id));
+
     const handleSubmit = (e) => {
         e.preventDefault();
 
@@ -201,16 +210,21 @@ export default function RoutesView({
                         required
                         size="small"
                         disabled={!startBase} // Zablokowane, dopóki nie wybrano bazy
+                        helperText={allDriversBusy ? 'Wszyscy kierowcy z tej bazy są teraz w trasie lub mają zlecenie' : undefined}
                         sx={{ minWidth: 200, flexGrow: 1 }}
                     >
                         {filteredDrivers.length > 0 ? (
-                            filteredDrivers.map((drv, idx) => (
-                                <MenuItem key={idx} value={drv.id}>
-                                    {drv.firstName && drv.lastName
-                                        ? `${drv.firstName} ${drv.lastName}`
-                                        : drv.username || drv.email || `Kierowca (${drv.id})`}
-                                </MenuItem>
-                            ))
+                            filteredDrivers.map((drv, idx) => {
+                                const busyLabel = getBusyLabel(drv.id);
+                                return (
+                                    <MenuItem key={idx} value={drv.id} disabled={Boolean(busyLabel)}>
+                                        {drv.firstName && drv.lastName
+                                            ? `${drv.firstName} ${drv.lastName}`
+                                            : drv.username || drv.email || `Kierowca (${drv.id})`}
+                                        {busyLabel && ` (${busyLabel})`}
+                                    </MenuItem>
+                                );
+                            })
                         ) : (
                             <MenuItem disabled value="">
                                 {startBase ? "Brak kierowców w tej bazie" : "Wybierz najpierw bazę startową"}
