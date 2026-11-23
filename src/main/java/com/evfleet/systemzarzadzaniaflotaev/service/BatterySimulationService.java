@@ -52,8 +52,16 @@ public class BatterySimulationService {
         return 1.20;
     }
 
+    // Zużycie konkretnego pojazdu, a gdy go nie podano, średnie dla jego typu
+    public double getBaseConsumption(Vehicle vehicle) {
+        if (vehicle.getConsumptionKWhPerKm() != null && vehicle.getConsumptionKWhPerKm() > 0) {
+            return vehicle.getConsumptionKWhPerKm();
+        }
+        return getBaseConsumption(vehicle.getVehicleType());
+    }
+
     public double getConsumption(Vehicle vehicle, double temperatureC) {
-        return getBaseConsumption(vehicle.getVehicleType()) * getTemperatureFactor(temperatureC);
+        return getBaseConsumption(vehicle) * getTemperatureFactor(temperatureC);
     }
 
     // Maksymalna moc ładowania DC pojazdu; typowe wartości dla typu, gdy pojazd nie ma jej podanej

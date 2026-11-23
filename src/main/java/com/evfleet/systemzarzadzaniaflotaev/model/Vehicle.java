@@ -55,4 +55,7 @@ public class Vehicle {
 
     // Największa moc, jaką pojazd przyjmuje przy ładowaniu; brak wartości = domyślna dla typu pojazdu
     private Double maxChargingPowerKW;
+
+    // Średnie zużycie energii w normalnej temperaturze [kWh/km]; brak wartości = domyślne dla typu pojazdu
+    private Double consumptionKWhPerKm;
 }
