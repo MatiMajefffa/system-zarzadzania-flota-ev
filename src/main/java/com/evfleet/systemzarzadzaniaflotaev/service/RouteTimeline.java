@@ -11,16 +11,19 @@ import java.util.List;
  */
 public record RouteTimeline(double capacityKWh, List<Segment> segments) {
 
-    public enum Type { DRIVE, CHARGE, AT_DESTINATION, RETURN }
+    // WAIT: oczekiwanie na zajętą ładowarkę przed ładowaniem
+    public enum Type { DRIVE, WAIT, CHARGE, AT_DESTINATION, RETURN }
 
     /**
      * @param endSec       koniec odcinka; null dla pobytu w celu, który trwa do zgłoszenia dojazdu przez kierowcę
-     * @param pathFromSec  początek odcinka na zapisanym przebiegu trasy (czas jazdy od początku przebiegu)
-     * @param pathToSec    koniec odcinka na przebiegu; przy ładowaniu równy początkowi, bo pojazd stoi
+     * @param pathFromSec  początek odcinka na zapisanym przebiegu trasy (czas jazdy bez utrudnień od początku przebiegu);
+     *                     gdy odcinek trwa dłużej niż przejazd po przebiegu (korek), pojazd po prostu jedzie wolniej
+     * @param pathToSec    koniec odcinka na przebiegu; przy postoju równy początkowi, bo pojazd stoi
      * @param distanceKm   dystans przejechany w odcinku
-     * @param stationName  nazwa stacji dla odcinka ładowania
+     * @param stationName  nazwa stacji dla oczekiwania i ładowania
+     * @param note         opis losowego zdarzenia, np. "Korek: +8 min"; null, gdy nic się nie stało
      */
     public record Segment(Type type, double startSec, Double endSec, double pathFromSec, double pathToSec,
-                          double startEnergyKWh, double endEnergyKWh, double distanceKm, String stationName) {
+                          double startEnergyKWh, double endEnergyKWh, double distanceKm, String stationName, String note) {
     }
 }

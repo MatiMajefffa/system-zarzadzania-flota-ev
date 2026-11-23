@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, TextField, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import WarningIcon from '@mui/icons-material/Warning';
@@ -12,6 +12,17 @@ const authHeaders = () => ({
 
 const STATUS_LABELS = { NIEODCZYTANY: 'Nowe', ODCZYTANY: 'Odczytane przez menedżera' };
 
+// Zgłoszenia zalogowanego kierowcy; null przy błędzie
+const loadReports = async () => {
+    try {
+        const response = await fetch('/api/reports/mine', { headers: authHeaders() });
+        return response.ok ? await response.json() : null;
+    } catch (err) {
+        console.error(err);
+        return null;
+    }
+};
+
 export default function DriverReportsView({ canReport }) {
     const [reports, setReports] = useState([]);
     const [description, setDescription] = useState('');
@@ -20,16 +31,17 @@ export default function DriverReportsView({ canReport }) {
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
 
     const fetchReports = async () => {
-        try {
-            const response = await fetch('/api/reports/mine', { headers: authHeaders() });
-            if (response.ok) setReports(await response.json());
-        } catch (err) {
-            console.error(err);
-        }
+        const data = await loadReports();
+        if (data) setReports(data);
     };
 
+    // Pierwsze pobranie; stan ustawiany dopiero po odpowiedzi i tylko, gdy widok jest nadal wyświetlany
     useEffect(() => {
-        fetchReports();
+        let active = true;
+        loadReports().then((data) => {
+            if (active && data) setReports(data);
+        });
+        return () => { active = false; };
     }, []);
 
     // Wspólna obsługa żądań: pokazuje wynik i odświeża historię; zwraca true po powodzeniu

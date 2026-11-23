@@ -1,8 +1,8 @@
-import React from 'react';
 import { Box } from '@mui/material';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';
 import { formatEta, formatSoc } from './routeFormat';
+import SimulationSpeedControl from './SimulationSpeedControl';
 
 const normalizeBaseName = (name) => name.trim().toLowerCase().replace(/^baza\s+/, '');
 
@@ -21,7 +21,11 @@ export default function FleetPositionsView({ vehicles, bases, activeRoutes, driv
     })).filter((group) => group.vehicles.length > 0);
 
     return (
-        <Box sx={{ height: 'calc(100vh - 112px)', minHeight: 500, borderRadius: 2, overflow: 'hidden' }}>
+        <Box sx={{ height: 'calc(100vh - 112px)', minHeight: 500, borderRadius: 2, overflow: 'hidden', position: 'relative' }}>
+            {/* Nad mapą (Leaflet ma własne warstwy z wysokim z-index) */}
+            <Box sx={{ position: 'absolute', top: 12, right: 12, zIndex: 1000 }}>
+                <SimulationSpeedControl />
+            </Box>
             <MapContainer center={[50.27, 19.02]} zoom={9} style={{ height: '100%', width: '100%' }}>
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 

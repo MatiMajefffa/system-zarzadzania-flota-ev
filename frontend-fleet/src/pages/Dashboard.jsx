@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -14,7 +14,7 @@ import NotificationsIcon from '@mui/icons-material/Notifications';
 import WarningIcon from '@mui/icons-material/Warning';
 import PlaceIcon from '@mui/icons-material/Place';
 
-import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
+import { useMap } from 'react-leaflet';
 // Import podkomponentów
 import DriverView from '../components/dashboard/DriverView';
 import MapView from '../components/dashboard/MapView';
@@ -85,7 +85,7 @@ const getRoleFromToken = (token) => {
         if (typeof role === 'string') role = role.replace('ROLE_', '').toUpperCase();
         if (role === 'MANAGER' || role === 'ADMIN') return 'MANAGER';
         return 'DRIVER';
-    } catch (e) {
+    } catch {
         return 'DRIVER';
     }
 };
@@ -142,14 +142,12 @@ export default function Dashboard() {
     const [radiusKm, setRadiusKm] = useState(15);
     const [centerCoords, setCenterCoords] = useState({ lat: 50.2649, lng: 19.0238 });
     const [searchAddress, setSearchAddress] = useState('Katowice');
-    const [isAuthenticated, setIsAuthenticated] = useState(true);
 
     const [showVehicleForm, setShowVehicleForm] = useState(false);
     const [newVehicle, setNewVehicle] = useState({
         ...EMPTY_VEHICLE_FORM
     });
 
-    const [routeForm, setRouteForm] = useState({ vehicleId: '', startAddress: '', endAddress: '' });
     const [routeResult, setRouteResult] = useState(null);
     const [routePath, setRoutePath] = useState([]);
     const [routeWaypoints, setRouteWaypoints] = useState({ start: null, end: null, stops: [] });
@@ -168,25 +166,6 @@ export default function Dashboard() {
     const [showVehicleDetails, setShowVehicleDetails] = useState(false);
     const [deleteCode, setDeleteCode] = useState('');
     const [activeRoutes, setActiveRoutes] = useState([]);
-
-    useEffect(() => {
-        if (!token || token === 'undefined' || token === 'null') {
-            setIsAuthenticated(false);
-        } else {
-            fetchStations();
-            fetchVehicles();
-            fetchBases();
-            if (userRole === 'MANAGER') {
-                fetchDrivers();
-                fetchNotifications();
-                fetchActiveRoutes();
-            } else {
-                fetchLastRoute();
-                fetchRouteHistory();
-                fetchDriverNotifications();
-            }
-        }
-    }, [token, userRole]);
 
     // Kierowca widzi tę samą trasę i symulowaną pozycję co menedżer
     useEffect(() => {
@@ -211,24 +190,6 @@ export default function Dashboard() {
         return () => clearInterval(intervalId);
     }, [routeResult?.assignedRouteId, tripStage, userRole, token]);
 
-    // Menedżer widzi postępy kierowców, a kierowca nowe zlecenia i wiadomości bez odświeżania strony
-    useEffect(() => {
-        if (!token || token === 'undefined' || token === 'null') return undefined;
-        const refresh = () => {
-            if (userRole === 'MANAGER') {
-                fetchNotifications();
-                fetchActiveRoutes();
-                fetchVehicles();
-            } else {
-                fetchDriverNotifications();
-                // W trakcie podróży etap jest prowadzony lokalnie i nie może zostać nadpisany
-                if (tripStage === 'IDLE') fetchLastRoute();
-            }
-        };
-        const intervalId = setInterval(refresh, 15000);
-        return () => clearInterval(intervalId);
-    }, [token, userRole, tripStage]);
-
     const unreadDriverNotifications = driverNotifications.filter(n => n.status === 'NIEODCZYTANY');
     const unreadCount = userRole === 'MANAGER'
         ? notifications.filter(n => !n.status || ['NIEODCZYTANY', 'NOWY'].includes(n.status.toUpperCase())).length
@@ -240,11 +201,6 @@ export default function Dashboard() {
         localStorage.removeItem('userRole');
         window.location.href = '/login';
     };
-
-    if (!isAuthenticated) {
-        window.location.href = '/login';
-        return null;
-    }
 
     const showMessage = (text, type = 'info', timeout = 5000) => {
         setMessage({ text, type });
@@ -411,7 +367,7 @@ export default function Dashboard() {
                 })
             });
             if (response.ok) showMessage('Wezwano pomoc drogową!', 'error', 8000);
-        } catch (err) { showMessage('Błąd wysyłania alarmu SOS.', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd wysyłania alarmu SOS.', 'error'); } finally { setLoading(false); }
     };
 
     const handleFinishRoute = async () => {
@@ -449,7 +405,7 @@ export default function Dashboard() {
             } else {
                 showMessage(await response.text() || 'Nie udało się zwrócić pojazdu.', 'error');
             }
-        } catch (err) { showMessage('Błąd zwrotu pojazdu.', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd zwrotu pojazdu.', 'error'); } finally { setLoading(false); }
     };
 
     const handleUpdateVehicleSettings = async (vehicleId, settings) => {
@@ -465,7 +421,7 @@ export default function Dashboard() {
             );
             setShowVehicleDetails(false);
             fetchVehicles();
-        } catch (e) { showMessage('Błąd łączenia z serwerem.', 'error'); }
+        } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
     const handleStartCharging = async (vehicleId) => {
@@ -474,7 +430,7 @@ export default function Dashboard() {
             showMessage(response.ok ? 'Rozpoczęto ładowanie pojazdu.' : 'Tego pojazdu nie można teraz ładować.', response.ok ? 'success' : 'error');
             setShowVehicleDetails(false);
             fetchVehicles();
-        } catch (e) { showMessage('Błąd łączenia z serwerem.', 'error'); }
+        } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
     const handleToggleBlockVehicle = async (vehicleId) => {
@@ -483,7 +439,7 @@ export default function Dashboard() {
             showMessage(`Zaktualizowano status blokady pojazdu ID: ${vehicleId}`, 'success');
             setShowVehicleDetails(false);
             fetchVehicles();
-        } catch (e) { showMessage('Błąd łączenia z serwerem.', 'error'); }
+        } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
     // Zleca ostatnio wyznaczoną trasę; zwraca treść błędu albo null
@@ -533,7 +489,7 @@ export default function Dashboard() {
                 const error = await res.json().catch(() => null);
                 showMessage(error?.message || 'Błąd synchronizacji', 'error');
             }
-        } catch (e) { showMessage('Błąd synchronizacji', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd synchronizacji', 'error'); } finally { setLoading(false); }
     };
 
     const handleSearchByAddress = async () => {
@@ -548,7 +504,7 @@ export default function Dashboard() {
                 const res = await fetch(`/api/charging-stations/nearby?latitude=${lat}&longitude=${lng}&radiusKm=${radiusKm}`, { headers: { Authorization: `Bearer ${token}` } });
                 if (res.ok) setStations(await res.json());
             }
-        } catch (e) { showMessage('Błąd', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd', 'error'); } finally { setLoading(false); }
     };
 
     const handleAddVehicle = async (e) => {
@@ -580,7 +536,7 @@ export default function Dashboard() {
             } else {
                 showMessage(res.status === 409 ? 'Pojazd o takim numerze rejestracyjnym już istnieje.' : 'Sprawdź poprawność danych pojazdu.', 'error');
             }
-        } catch (e) { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
     const handleDeleteVehicle = async (id) => {
@@ -598,7 +554,7 @@ export default function Dashboard() {
             } else {
                 showMessage('Błąd usuwania.', 'error');
             }
-        } catch (err) { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
+        } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
     const handlePlanRouteFromBaseAndCargo = async (formData) => {
@@ -679,24 +635,46 @@ export default function Dashboard() {
             setLoading(false);
         }
     };
-    const handleCalculateRoute = async () => {
-        if (!routeForm.vehicleId || !routeForm.startAddress || !routeForm.endAddress) return showMessage('Wypełnij pola', 'warning');
-        setLoading(true);
-        try {
-            const startRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(routeForm.startAddress)}&limit=1`);
-            const endRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(routeForm.endAddress)}&limit=1`);
-            const startData = await startRes.json(); const endData = await endRes.json();
 
-            const startLat = parseFloat(startData[0].lat), startLon = parseFloat(startData[0].lon);
-            const endLat = parseFloat(endData[0].lat), endLon = parseFloat(endData[0].lon);
+    // Dane startowe panelu; App.jsx pokazuje Dashboard tylko zalogowanym, więc token tu zawsze jest.
+    // Funkcje pobierające są tworzone przy każdym renderze, a efekt ma działać tylko po zmianie użytkownika,
+    // dlatego nie ma ich w zależnościach.
+    useEffect(() => {
+        // Funkcje fetch* ustawiają stan dopiero po odpowiedzi serwera (po await), nie synchronicznie
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        fetchStations();
+        fetchVehicles();
+        fetchBases();
+        if (userRole === 'MANAGER') {
+            fetchDrivers();
+            fetchNotifications();
+            fetchActiveRoutes();
+        } else {
+            fetchLastRoute();
+            fetchRouteHistory();
+            fetchDriverNotifications();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, userRole]);
 
-            const res = await fetch(`/api/routes/plan?vehicleId=${routeForm.vehicleId}&startLon=${startLon}&startLat=${startLat}&endLon=${endLon}&endLat=${endLat}&temperature=15.0`, { headers: { Authorization: `Bearer ${token}` } });
-            if (res.ok) {
-                const data = await res.json();
-                setRouteResult(data);
+    // Menedżer widzi postępy kierowców, a kierowca nowe zlecenia i wiadomości bez odświeżania strony
+    useEffect(() => {
+        const refresh = () => {
+            if (userRole === 'MANAGER') {
+                fetchNotifications();
+                fetchActiveRoutes();
+                fetchVehicles();
+            } else {
+                fetchDriverNotifications();
+                // W trakcie podróży etap jest prowadzony lokalnie i nie może zostać nadpisany
+                if (tripStage === 'IDLE') fetchLastRoute();
             }
-        } catch (e) { showMessage('Błąd', 'error'); } finally { setLoading(false); }
-    };
+        };
+        const intervalId = setInterval(refresh, 15000);
+        return () => clearInterval(intervalId);
+        // Jak wyżej: odświeżanie ustawiane od nowa tylko po zmianie użytkownika lub etapu podróży
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, userRole, tripStage]);
 
     return (
         <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f4f6f9' }}>

@@ -1,5 +1,6 @@
 package com.evfleet.systemzarzadzaniaflotaev.service;
 
+import com.evfleet.systemzarzadzaniaflotaev.dto.RouteResponseDto;
 import com.evfleet.systemzarzadzaniaflotaev.model.Vehicle;
 import com.evfleet.systemzarzadzaniaflotaev.model.VehicleStatus;
 import com.evfleet.systemzarzadzaniaflotaev.model.VehicleType;
@@ -62,6 +63,47 @@ public class BatterySimulationService {
 
     public double getConsumption(Vehicle vehicle, double temperatureC) {
         return getBaseConsumption(vehicle) * getTemperatureFactor(temperatureC);
+    }
+
+    /**
+     * Mnożnik zużycia od prędkości: w mieście trochę mniej (częsta rekuperacja), do 90 km/h zużycie
+     * nominalne, powyżej rośnie przez opór powietrza (ok. +27% przy 120 km/h, +45% przy 140 km/h).
+     */
+    public static double getSpeedFactor(double speedKmh) {
+        if (speedKmh <= 50) return 0.92;
+        if (speedKmh <= 90) return 0.92 + (speedKmh - 50) / 40 * 0.08;
+        return Math.min(1.6, 1.0 + (speedKmh - 90) * 0.009);
+    }
+
+    // Średni mnożnik dla trasy z OSRM, ważony dystansem fragmentów (każdy fragment ma własną prędkość)
+    public static double getRouteSpeedFactor(RouteResponseDto.Route route) {
+        double weighted = 0;
+        double totalKm = 0;
+        if (route.getLegs() != null) {
+            for (RouteResponseDto.Leg leg : route.getLegs()) {
+                RouteResponseDto.Annotation annotation = leg.getAnnotation();
+                if (annotation == null || annotation.getDistance() == null || annotation.getDuration() == null
+                        || annotation.getDistance().size() != annotation.getDuration().size()) {
+                    weighted = 0;
+                    totalKm = 0;
+                    break;
+                }
+                for (int i = 0; i < annotation.getDistance().size(); i++) {
+                    double km = annotation.getDistance().get(i) / 1000.0;
+                    double hours = annotation.getDuration().get(i) / 3600.0;
+                    if (km <= 0 || hours <= 0) continue;
+                    weighted += km * getSpeedFactor(km / hours);
+                    totalKm += km;
+                }
+            }
+        }
+        if (totalKm > 0) {
+            return weighted / totalKm;
+        }
+        // Bez szczegółów: średnia prędkość całej trasy
+        return route.getDuration() != null && route.getDuration() > 0
+                ? getSpeedFactor(route.getDistance() / 1000.0 / (route.getDuration() / 3600.0))
+                : 1.0;
     }
 
     // Uproszczona krzywa ładowania: do 80% pełna moc, powyżej połowa mocy

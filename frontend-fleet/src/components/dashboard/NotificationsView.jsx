@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Box, Typography, Alert, Chip, Button } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -11,11 +11,15 @@ export default function NotificationsView({
                                               onChanged
                                           }) {
     const [notifications, setNotifications] = useState(initialNotifications);
+    const [receivedNotifications, setReceivedNotifications] = useState(initialNotifications);
     const token = localStorage.getItem('token');
 
-    useEffect(() => {
+    // Nowa lista z panelu zastępuje lokalne zmiany; aktualizacja w trakcie renderu zamiast w efekcie
+    // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes)
+    if (receivedNotifications !== initialNotifications) {
+        setReceivedNotifications(initialNotifications);
         setNotifications(initialNotifications);
-    }, [initialNotifications]);
+    }
 
     // Obsługa zmiany statusu na odczytany (używamy tej samej konwencji co sprawdzony fetch/axios)
     const handleMarkAsRead = async (id) => {

@@ -32,8 +32,9 @@ public class RoutePlanningService {
     private final RouteCostModel costModel;
 
     // Trasa bezpośrednia i stacje w jej korytarzu są wspólne dla wszystkich porównywanych pojazdów
+    // speedFactor: mnożnik zużycia wynikający z prędkości na fragmentach trasy (miasto, drogi szybkiego ruchu)
     private record RouteContext(double startLon, double startLat, double endLon, double endLat, double temperature,
-                                RouteResponseDto.Route directRoute, List<ChargingStation> stationsOnRoute) {
+                                RouteResponseDto.Route directRoute, List<ChargingStation> stationsOnRoute, double speedFactor) {
     }
 
     public RoutePlanResult planRoute(Long vehicleId, double startLon, double startLat, double endLon, double endLat, double temperature) {
@@ -76,14 +77,16 @@ public class RoutePlanningService {
     }
 
     private RouteContext buildContext(double startLon, double startLat, double endLon, double endLat, double temperature) {
-        RouteResponseDto.Route directRoute = routeService.getRoute(startLon, startLat, endLon, endLat);
+        RouteResponseDto.Route directRoute = routeService.getTimedRouteThroughPoints(
+                List.of(new double[]{startLon, startLat}, new double[]{endLon, endLat}));
         List<ChargingStation> stations = stationRepository.findStationsAlongLine(
                 toWkt(directRoute.getGeometry().getCoordinates()), STATION_CORRIDOR_METERS);
-        return new RouteContext(startLon, startLat, endLon, endLat, temperature, directRoute, stations);
+        return new RouteContext(startLon, startLat, endLon, endLat, temperature, directRoute, stations,
+                BatterySimulationService.getRouteSpeedFactor(directRoute));
     }
 
     private RoutePlanResult planForVehicle(Vehicle vehicle, RouteContext context) {
-        double consumption = batterySimulationService.getConsumption(vehicle, context.temperature());
+        double consumption = batterySimulationService.getConsumption(vehicle, context.temperature()) * context.speedFactor();
         double capacityKWh = vehicle.getBatteryCapacityKWh();
         double currentEnergyKWh = vehicle.getStateOfCharge() / 100.0 * capacityKWh;
         double reserveKWh = BatterySimulationService.RESERVE_PERCENT / 100.0 * capacityKWh;
