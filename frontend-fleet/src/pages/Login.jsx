@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
     Box, Paper, Typography, TextField, Button, Alert, Link, CircularProgress
 } from '@mui/material';
@@ -83,7 +83,7 @@ const Login = () => {
                     type: 'error'
                 });
             }
-        } catch (error) {
+        } catch {
             setMessage({ text: 'Błąd połączenia z serwerem.', type: 'error' });
         } finally {
             setLoading(false);
@@ -107,7 +107,7 @@ const Login = () => {
             } else {
                 setMessage({ text: 'Nie znaleziono użytkownika z takim adresem e-mail.', type: 'error' });
             }
-        } catch (error) {
+        } catch {
             setMessage({ text: 'Błąd połączenia z serwerem.', type: 'error' });
         } finally {
             setLoading(false);

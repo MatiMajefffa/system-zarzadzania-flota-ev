@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box } from '@mui/material';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';

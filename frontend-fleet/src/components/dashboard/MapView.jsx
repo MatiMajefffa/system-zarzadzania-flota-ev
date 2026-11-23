@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Paper, TextField, Button, Alert } from '@mui/material';
 import SyncIcon from '@mui/icons-material/Sync';
 import SearchIcon from '@mui/icons-material/Search';

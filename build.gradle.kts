@@ -39,7 +39,8 @@ dependencies {
     annotationProcessor("org.projectlombok:lombok")
     // Testy
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-web-test")
+    // W Spring Boot 4 starter testów warstwy web nazywa się webmvc-test (dawny web-test nie istnieje)
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
 }
