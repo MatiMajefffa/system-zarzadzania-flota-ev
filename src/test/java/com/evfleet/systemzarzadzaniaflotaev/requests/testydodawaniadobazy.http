@@ -38,19 +38,6 @@ Content-Type: application/json
 
 ### ==========================================
 
-### 4. Pobierz konkretny pojazd po ID (GET)
-# (Wpisz odpowiednie ID, np. 1 lub 2, w zależności co masz w bazie)
-GET http://localhost:8080/api/vehicles/1
-Accept: application/json
-
-### ==========================================
-
 ### 5. Usuń pojazd po ID (DELETE)
 # (Wpisz ID pojazdu, który chcesz usunąć)
 DELETE http://localhost:8080/api/vehicles/3
-
-### Pobierz tylko pojazdy dostępne
-GET http://localhost:8080/api/vehicles/status/DOSTEPNY
-
-### Pobierz pojazdy z niskim stanem baterii (domyślnie poniżej 20% lub z parametrem)
-GET http://localhost:8080/api/vehicles/low-battery?threshold=30

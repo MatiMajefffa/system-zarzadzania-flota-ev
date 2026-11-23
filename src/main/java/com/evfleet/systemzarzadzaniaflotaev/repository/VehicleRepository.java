@@ -18,9 +18,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     // Znajdź pojazdy o konkretnym statusie (np. DOSTEPNY, W_TRASIE)
     List<Vehicle> findByStatus(VehicleStatus status);
 
-    // Znajdź pojazdy, których stan naładowania (SoC) jest mniejszy niż podany próg (np. niski stan baterii)
-    List<Vehicle> findByStateOfChargeLessThan(Integer maxSoC);
-
     boolean existsByRegistrationNumber(String registrationNumber);
 
     // Blokada wiersza, aby dwa równoczesne zlecenia nie zarezerwowały tego samego pojazdu

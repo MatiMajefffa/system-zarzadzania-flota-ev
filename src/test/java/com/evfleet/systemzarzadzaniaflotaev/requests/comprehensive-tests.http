@@ -43,61 +43,19 @@ Content-Type: application/json
   "status": null
 }
 
-### 1.5. Pobierz pojazd po ID (np. ID = 5)
-GET http://localhost:8080/api/vehicles/5
-Accept: application/json
-
-### 1.6. Filtrowanie pojazdów po statusie (np. DOSTEPNY)
-GET http://localhost:8080/api/vehicles/status/DOSTEPNY
-Accept: application/json
-
-### 1.7. Pobieranie pojazdów z niskim stanem baterii (np. poniżej 20%)
-GET http://localhost:8080/api/vehicles/low-battery?threshold=20
-Accept: application/json
-
 
 ### ==========================================
 ### 2. MODUŁ INFRASTRUKTURY I POSTGIS (STACJE)
 ### ==========================================
 
 ### 2.1. Pobierz listę wszystkich stacji ładowania
-GET http://localhost:8080/api/stations
+GET http://localhost:8080/api/charging-stations
 Accept: application/json
 
-### 2.2. Ręczny import / synchronizacja listy stacji (Test PostGIS i GeometryFactory)
-POST http://localhost:8080/api/stations/sync
-Content-Type: application/json
+### 2.2. Pobranie stacji z zewnętrznego API i zapis w bazie
+POST http://localhost:8080/api/charging-stations/sync
 
-[
-  {
-    "name": "Testowa Stacja Zabrze DTŚ",
-    "operator": "GreenWay",
-    "latitude": 50.3090,
-    "longitude": 18.7844,
-    "powerKw": 100.0,
-    "available": true
-  },
-  {
-    "name": "Stacja Testowa Centrum Warszawa",
-    "powerKW": 150.0,
-    "isAvailable": true,
-    "latitude": 52.2297,
-    "longitude": 21.0122
-  },
-  {
-    "name": "Stacja Testowa Mokotów",
-    "powerKW": 75.0,
-    "isAvailable": true,
-    "latitude": 52.1800,
-    "longitude": 21.0100
-  }
-]
-
-
-### 2.3. Automatyczne pobieranie stacji z internetu przez RestClient (Open Charge Map)
-POST http://localhost:8080/api/stations/fetch-external
-
-### 2.4. WYSZUKIWANIE PRZESTRZENNE POSTGIS (ST_DWithin)
-# Szuka stacji w promieniu 15 km od punktu w Warszawie (lat: 52.2297, lon: 21.0122)
-GET http://localhost:8080/api/stations/nearby?lat=52.2297&lon=21.0122&radius=15.0
+### 2.3. WYSZUKIWANIE PRZESTRZENNE POSTGIS (ST_DWithin)
+# Szuka stacji w promieniu 15 km od centrum Katowic
+GET http://localhost:8080/api/charging-stations/nearby?latitude=50.2649&longitude=19.0238&radiusKm=15.0
 Accept: application/json
