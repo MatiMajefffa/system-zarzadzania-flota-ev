@@ -43,8 +43,12 @@ public class ChargingStationSyncService {
     private static final Logger log = LoggerFactory.getLogger(ChargingStationSyncService.class);
     private static final double DEFAULT_POWER_KW = 22.0;
 
-    // Statusy punktu w pliku dynamic.json
-    private record PointState(boolean operational, boolean free) {
+    // Ceny spoza tego zakresu (zł/kWh) traktujemy jako błędne wpisy operatorów
+    private static final double MIN_VALID_PRICE = 0.3;
+    private static final double MAX_VALID_PRICE = 10.0;
+
+    // Dane punktu z pliku dynamic.json; hasStatus = false, gdy operator nie podaje statusu
+    private record PointState(boolean hasStatus, boolean operational, boolean free, List<Double> pricesPerKWh) {
     }
 
     // Lokalizacja z EIPA (baza) z zebranymi punktami ładowania jej stacji elektrycznych
@@ -256,11 +260,22 @@ public class ChargingStationSyncService {
     private Map<Long, PointState> fetchPointStates() {
         Map<Long, PointState> states = new HashMap<>();
         for (JsonNode item : eipaClient.fetch(Dataset.DYNAMIC)) {
+            List<Double> prices = new ArrayList<>();
+            for (JsonNode price : item.path("prices")) {
+                if (!"kWh".equals(price.path("unit").asText())) continue;
+                double value = price.path("price").asDouble(0);
+                if (value >= MIN_VALID_PRICE && value <= MAX_VALID_PRICE) {
+                    prices.add(value);
+                }
+            }
+
             JsonNode status = item.path("status");
-            if (!status.isObject()) continue;
-            boolean operational = status.path("availability").asInt(0) == 1;
+            boolean hasStatus = status.isObject();
+            boolean operational = hasStatus && status.path("availability").asInt(0) == 1;
             boolean free = operational && status.path("status").asInt(0) == 1;
-            states.put(item.path("point_id").asLong(), new PointState(operational, free));
+            if (hasStatus || !prices.isEmpty()) {
+                states.put(item.path("point_id").asLong(), new PointState(hasStatus, operational, free, prices));
+            }
         }
         return states;
     }
@@ -270,13 +285,17 @@ public class ChargingStationSyncService {
         int free = 0;
         int operational = 0;
         int withData = 0;
+        List<Double> prices = new ArrayList<>();
         for (Long pointId : station.getEipaPointIds()) {
             PointState state = states.get(pointId);
             if (state == null) continue;
+            prices.addAll(state.pricesPerKWh());
+            if (!state.hasStatus()) continue;
             withData++;
             if (state.operational()) operational++;
             if (state.free()) free++;
         }
+        station.setPricePerKWh(median(prices));
 
         StationStatus status;
         if (free > 0) status = StationStatus.WOLNA;
@@ -285,6 +304,14 @@ public class ChargingStationSyncService {
         else status = StationStatus.BRAK_DANYCH;
 
         station.applyStatus(status, withData > 0 ? free : null, total, updatedAt);
+    }
+
+    // Punkty mają po kilka taryf, więc za cenę stacji przyjmujemy medianę
+    private static Double median(List<Double> values) {
+        if (values.isEmpty()) return null;
+        List<Double> sorted = values.stream().sorted().toList();
+        int middle = sorted.size() / 2;
+        return sorted.size() % 2 == 1 ? sorted.get(middle) : (sorted.get(middle - 1) + sorted.get(middle)) / 2;
     }
 
     // Moc punktu: największa z deklarowanych trybów ładowania i złączy

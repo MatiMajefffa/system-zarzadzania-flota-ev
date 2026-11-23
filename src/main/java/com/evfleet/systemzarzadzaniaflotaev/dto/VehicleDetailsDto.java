@@ -9,7 +9,7 @@ public record VehicleDetailsDto(VehicleType vehicleType, double estimatedRangeKm
                                 RouteSummary lastRoute, RouteSummary activeRoute, List<ReportSummary> reports) {
 
     public record RouteSummary(String startAddress, String endAddress, String driverName, String status,
-                               Double distanceKm, LocalDateTime startedAt, Long drivingMinutes) {
+                               Double distanceKm, LocalDateTime startedAt, Long drivingMinutes, Double plannedCostPln) {
     }
 
     public record ReportSummary(String description, String type, String employeeId, String status, LocalDateTime createdAt) {

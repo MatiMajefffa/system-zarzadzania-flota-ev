@@ -1,6 +1,7 @@
 package com.evfleet.systemzarzadzaniaflotaev.service;
 
 import com.evfleet.systemzarzadzaniaflotaev.model.ChargingStation;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -10,32 +11,35 @@ import java.util.Optional;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
 
-
 @Component
+@RequiredArgsConstructor
 public class ChargingStopPlanner {
+
+    private final RouteCostModel costModel;
 
     /**
      * @param chargingPowerKW    moc ładowania na postoju: mniejsza z mocy stacji i pojazdu
      * @param arrivalSocPercent  poziom baterii po dojechaniu do stacji
      * @param targetSocPercent   poziom baterii po ładowaniu: tylko tyle, ile trzeba do następnego punktu z rezerwą
+     * @param pricePerKWh        cena za kWh użyta w koszcie (z EIPA albo domyślna)
+     * @param costPln            koszt energii pobranej na postoju
      */
     public record PlannedStop(ChargingStation station, double distanceFromStartKm, double chargeKWh, double chargingMinutes,
-                              double chargingPowerKW, double arrivalSocPercent, double targetSocPercent) {
+                              double chargingPowerKW, double arrivalSocPercent, double targetSocPercent,
+                              double pricePerKWh, double costPln) {
     }
 
     private record Candidate(ChargingStation station, double distanceFromStartKm, double offsetKm, double power) {
     }
 
-    // Szybsze ładowanie (z uwzględnieniem limitu pojazdu) ma pierwszeństwo, potem mniejszy zjazd z trasy
-    private static final Comparator<Candidate> BEST_STOP = Comparator
-            .comparingDouble(Candidate::power).reversed()
-            .thenComparingDouble(Candidate::offsetKm);
-
-    private static final Comparator<List<Candidate>> BEST_PAIR = Comparator
-            .<List<Candidate>>comparingDouble(pair -> Math.min(pair.get(0).power(), pair.get(1).power())).reversed()
-            .thenComparingDouble(pair -> pair.get(0).offsetKm() + pair.get(1).offsetKm());
+    // Wariant postojów z oceną: koszt energii + czas ładowania i zjazdu z trasy przeliczony na złotówki
+    private record Option(List<PlannedStop> stops, double score) {
+    }
 
     /**
+     * Szuka najmniejszej liczby postojów (0, potem 1, potem 2), a spośród wariantów z tą samą liczbą
+     * wybiera najtańszy: liczy się cena energii na stacji, czas ładowania (z krzywą ładowania) i zjazd z trasy.
+     *
      * @param routeLine          punkty trasy do celu jako [długość, szerokość]
      * @param vehicleMaxPowerKW  największa moc ładowania, jaką przyjmuje pojazd
      * @return przystanki w kolejności jazdy (pusta lista = ładowanie niepotrzebne)
@@ -65,25 +69,39 @@ public class ChargingStopPlanner {
                 .filter(candidate -> candidate.distanceFromStartKm() <= firstReachKm)
                 .toList();
 
-        Optional<Candidate> singleStop = reachable.stream()
+        Optional<Option> singleStop = reachable.stream()
                 .filter(candidate -> candidate.distanceFromStartKm() >= lastStopMinKm)
-                .min(BEST_STOP);
+                .map(candidate -> evaluate(List.of(candidate), roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh))
+                .min(Comparator.comparingDouble(Option::score));
         if (singleStop.isPresent()) {
-            return Optional.of(withCharging(List.of(singleStop.get()), roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh));
+            return Optional.of(singleStop.get().stops());
         }
 
-        List<List<Candidate>> pairs = new ArrayList<>();
+        Option bestPair = null;
         for (Candidate first : reachable) {
             for (Candidate second : all) {
                 double gapKm = second.distanceFromStartKm() - first.distanceFromStartKm();
                 if (gapKm > 0 && gapKm <= fullChargeReachKm && second.distanceFromStartKm() >= lastStopMinKm) {
-                    pairs.add(List.of(first, second));
+                    Option option = evaluate(List.of(first, second), roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh);
+                    if (bestPair == null || option.score() < bestPair.score()) {
+                        bestPair = option;
+                    }
                 }
             }
         }
-        return pairs.stream()
-                .min(BEST_PAIR)
-                .map(pair -> withCharging(pair, roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh));
+        return Optional.ofNullable(bestPair).map(Option::stops);
+    }
+
+    private Option evaluate(List<Candidate> candidates, double roundTripKm, double startEnergyKWh,
+                            double capacityKWh, double consumption, double reserveKWh) {
+        List<PlannedStop> stops = withCharging(candidates, roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh);
+        double score = 0;
+        for (int i = 0; i < stops.size(); i++) {
+            PlannedStop stop = stops.get(i);
+            double minutes = stop.chargingMinutes() + costModel.detourMinutes(candidates.get(i).offsetKm());
+            score += stop.costPln() + costModel.timeCost(minutes);
+        }
+        return new Option(stops, score);
     }
 
     // Na każdym postoju ładujemy tylko tyle, ile trzeba do następnego punktu z zachowaniem rezerwy.
@@ -101,12 +119,12 @@ public class ChargingStopPlanner {
             double nextPointKm = i + 1 < stops.size() ? stops.get(i + 1).distanceFromStartKm() : roundTripKm;
             double neededKWh = (nextPointKm - stop.distanceFromStartKm()) * consumption + reserveKWh;
             double chargeKWh = Math.max(0, neededKWh - energyKWh);
-            double minutes = chargeKWh / (stop.power() * BatterySimulationService.CHARGING_EFFICIENCY) * 60;
-            double arrivalSoc = energyKWh / capacityKWh * 100;
-            double targetSoc = (energyKWh + chargeKWh) / capacityKWh * 100;
+            double minutes = BatterySimulationService.chargingMinutes(energyKWh, energyKWh + chargeKWh, capacityKWh, stop.power());
+            double price = costModel.publicPrice(stop.station().getPricePerKWh());
 
-            planned.add(new PlannedStop(stop.station(), stop.distanceFromStartKm(), chargeKWh, minutes,
-                    stop.power(), arrivalSoc, targetSoc));
+            planned.add(new PlannedStop(stop.station(), stop.distanceFromStartKm(), chargeKWh, minutes, stop.power(),
+                    energyKWh / capacityKWh * 100, (energyKWh + chargeKWh) / capacityKWh * 100,
+                    price, chargeKWh * price));
             energyKWh += chargeKWh;
             previousKm = stop.distanceFromStartKm();
         }

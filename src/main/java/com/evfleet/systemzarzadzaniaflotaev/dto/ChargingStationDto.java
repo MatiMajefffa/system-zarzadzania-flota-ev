@@ -31,6 +31,8 @@ public class ChargingStationDto {
 
     private LocalDateTime statusUpdatedAt;
 
+    private Double pricePerKWh;
+
     // EIPA, OCM albo TEST
     private String source;
 

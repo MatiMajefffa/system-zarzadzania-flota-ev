@@ -2,6 +2,7 @@ package com.evfleet.systemzarzadzaniaflotaev.controller;
 
 import com.evfleet.systemzarzadzaniaflotaev.dto.RouteHistoryDto;
 import com.evfleet.systemzarzadzaniaflotaev.model.DriverNotification;
+import com.evfleet.systemzarzadzaniaflotaev.model.PlannedRouteCost;
 import com.evfleet.systemzarzadzaniaflotaev.model.Report;
 import com.evfleet.systemzarzadzaniaflotaev.model.Role;
 import com.evfleet.systemzarzadzaniaflotaev.model.RouteChargingStop;
@@ -67,6 +68,8 @@ public class RouteController {
         private Double endLat;
         private Double endLng;
         private List<RouteChargingStop> chargingStops;
+        // Koszt z planu trasy (pole "cost" wyniku planowania)
+        private PlannedRouteCost cost;
     }
 
     // 1. Stary endpoint (po konkretnym ID pojazdu)
@@ -86,7 +89,7 @@ public class RouteController {
         return ResponseEntity.ok(result);
     }
 
-    // 2. NOWY endpoint: automatyczny dobór pojazdu na podstawie bazy i typu ładunku
+    // 2. Automatyczny dobór najtańszego pojazdu z bazy i typu ładunku
     @GetMapping("/plan-auto")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> planRouteAuto(
@@ -98,23 +101,20 @@ public class RouteController {
             @RequestParam(required = false) VehicleType vehicleType,
             @RequestParam(required = false) Double temperature) {
 
-        // Pobieramy wszystkie pojazdy i szukamy pasującego
-        List<Vehicle> vehicles = vehicleRepository.findAll();
-
-        Vehicle selectedVehicle = vehicles.stream()
+        // Kandydaci: dostępne pojazdy z wybranej bazy i o wybranym typie
+        List<Vehicle> candidates = vehicleRepository.findAll().stream()
                 .filter(v -> baseName == null || normalizeBaseName(baseName).equals(normalizeBaseName(v.getCurrentBase())))
                 .filter(v -> vehicleType == null || vehicleType.equals(v.getVehicleType()))
                 .filter(RouteController::isAvailable)
-                .findFirst()
-                .orElse(null);
+                .toList();
 
-        if (selectedVehicle == null) {
+        if (candidates.isEmpty()) {
             return ResponseEntity.badRequest().body("Brak dostępnych pojazdów spełniających kryteria.");
         }
 
-        // Wywołujemy właściwe planowanie trasy dla znalezionego pojazdu
-        RoutePlanningService.RoutePlanResult result = routePlanningService.planRoute(
-                selectedVehicle.getId(), startLon, startLat, endLon, endLat,
+        // Trasa jest planowana dla każdego kandydata; wygrywa pojazd o najniższym łącznym koszcie
+        RoutePlanningService.RoutePlanResult result = routePlanningService.planCheapestVehicle(
+                candidates, startLon, startLat, endLon, endLat,
                 temperature != null ? temperature : weatherService.getCurrentTemperature(startLat, startLon)
         );
 
@@ -165,6 +165,7 @@ public class RouteController {
         if (request.getChargingStops() != null) {
             route.setChargingStops(request.getChargingStops());
         }
+        route.setPlannedCost(request.getCost());
         route.setStatus(RouteEntity.STATUS_ASSIGNED);
 
         routeEntityRepository.save(route);

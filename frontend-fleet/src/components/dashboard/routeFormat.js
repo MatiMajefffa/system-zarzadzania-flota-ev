@@ -8,11 +8,15 @@ export const formatMinutes = (minutes) => {
     return hours > 0 ? `${hours} h ${String(rest).padStart(2, '0')} min` : `${rest} min`;
 };
 
-// Np. "przyjazd z 18%, ładowanie do 64% (21.3 kWh, 80 kW, ok. 18 min)"
+export const formatPln = (value) =>
+    value == null ? '?' : `${value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł`;
+
+// Np. "przyjazd z 18%, ładowanie do 64% (21.3 kWh, 80 kW, ok. 18 min, 2,40 zł/kWh = 51,12 zł)"
 export const formatChargingStop = (stop) => {
     const details = [`${stop.chargeKWh.toFixed(1)} kWh`];
     if (stop.chargingPowerKW) details.push(`${Math.round(stop.chargingPowerKW)} kW`);
     details.push(`ok. ${Math.ceil(stop.chargingMinutes)} min`);
+    if (stop.costPln != null) details.push(`${stop.pricePerKWh.toFixed(2)} zł/kWh = ${formatPln(stop.costPln)}`);
 
     const soc = stop.targetSocPercent != null
         ? `przyjazd z ${Math.round(stop.arrivalSocPercent)}%, ładowanie do ${Math.round(stop.targetSocPercent)}% `

@@ -10,6 +10,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import InfoIcon from '@mui/icons-material/Info';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { formatPln } from './routeFormat';
 
 const VEHICLE_TYPE_LABELS = { OSOBOWY: 'Osobowy', MALY_DOSTAWCZAK: 'Mały dostawczy', DUZY_DOSTAWCZAK: 'Duży dostawczy' };
 const ROUTE_STATUS_LABELS = { ZLECONA: 'Oczekuje na rozpoczęcie', W_TRAKCIE: 'W trakcie', ZAKONCZONA: 'Zakończona' };
@@ -28,6 +29,7 @@ function RouteSummary({ title, route }) {
                     {route.distanceKm != null && <Typography variant="body2">Dystans: {route.distanceKm.toFixed(1)} km</Typography>}
                     {route.startedAt && <Typography variant="body2">Odbiór auta: {formatDate(route.startedAt)}</Typography>}
                     {route.drivingMinutes != null && <Typography variant="body2">Czas dojazdu: {route.drivingMinutes} min</Typography>}
+                    {route.plannedCostPln != null && <Typography variant="body2">Koszt planowany: {formatPln(route.plannedCostPln)}</Typography>}
                 </>
             ) : (
                 <Typography variant="body2" color="text.secondary">Brak</Typography>

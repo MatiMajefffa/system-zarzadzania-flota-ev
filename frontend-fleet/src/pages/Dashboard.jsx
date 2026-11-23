@@ -503,7 +503,8 @@ export default function Dashboard() {
                     startLng: routeWaypoints.start?.lng,
                     endLat: routeWaypoints.end?.lat,
                     endLng: routeWaypoints.end?.lng,
-                    chargingStops: routeResult.chargingStops
+                    chargingStops: routeResult.chargingStops,
+                    cost: routeResult.cost
                 })
             });
             if (!response.ok) return await response.text();

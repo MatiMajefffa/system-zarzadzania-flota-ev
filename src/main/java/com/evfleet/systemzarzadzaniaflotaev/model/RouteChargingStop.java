@@ -20,4 +20,7 @@ public class RouteChargingStop {
     private Double chargingPowerKW;
     private Double arrivalSocPercent;
     private Double targetSocPercent;
+    // Cena za kWh na stacji w chwili planowania i koszt energii pobranej na postoju [zł]
+    private Double pricePerKWh;
+    private Double costPln;
 }

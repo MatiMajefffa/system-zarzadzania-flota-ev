@@ -64,6 +64,19 @@ public class BatterySimulationService {
         return getBaseConsumption(vehicle) * getTemperatureFactor(temperatureC);
     }
 
+    // Uproszczona krzywa ładowania: do 80% pełna moc, powyżej połowa mocy
+    public static final double CHARGING_TAPER_SOC_PERCENT = 80;
+    public static final double TAPER_POWER_FACTOR = 0.5;
+
+    public static double chargingMinutes(double fromKWh, double toKWh, double capacityKWh, double powerKW) {
+        double taperKWh = capacityKWh * CHARGING_TAPER_SOC_PERCENT / 100;
+        double fastKWh = Math.max(0, Math.min(toKWh, taperKWh) - fromKWh);
+        double slowKWh = Math.max(0, toKWh - Math.max(fromKWh, taperKWh));
+        double hours = fastKWh / (powerKW * CHARGING_EFFICIENCY)
+                + slowKWh / (powerKW * TAPER_POWER_FACTOR * CHARGING_EFFICIENCY);
+        return hours * 60;
+    }
+
     // Maksymalna moc ładowania DC pojazdu; typowe wartości dla typu, gdy pojazd nie ma jej podanej
     public static double getMaxChargingPowerKW(Vehicle vehicle) {
         if (vehicle.getMaxChargingPowerKW() != null && vehicle.getMaxChargingPowerKW() > 0) {
