@@ -231,7 +231,10 @@ public class RouteController {
         vehicle.setStatus(VehicleStatus.W_TRASIE);
         vehicleRepository.save(vehicle);
 
-        routeTrackingService.recordOutboundPath(route, request != null ? request.latitude() : null, request != null ? request.longitude() : null);
+        // Oś czasu symulacji powstaje teraz, ze stanem baterii i temperaturą z chwili odbioru pojazdu
+        double temperature = weatherService.getCurrentTemperature(route.getStartLat(), route.getStartLng());
+        routeTrackingService.recordOutboundPath(route, vehicle, temperature,
+                request != null ? request.latitude() : null, request != null ? request.longitude() : null);
         route.setStatus(RouteEntity.STATUS_IN_PROGRESS);
         route.setStartedAt(LocalDateTime.now());
         notifyManagers(route, "Rozpoczęto trasę " + describeRoute(route));
@@ -253,13 +256,15 @@ public class RouteController {
 
         double temperature = weatherService.getCurrentTemperature(route.getEndLat(), route.getEndLng());
         double chargedKWh = route.getChargingStops().stream().mapToDouble(RouteChargingStop::getChargeKWh).sum();
+        route.setArrivedAt(LocalDateTime.now());
         vehicleRepository.findByIdForUpdate(route.getVehicleId()).ifPresent(vehicle -> {
-            batterySimulationService.applyDrive(vehicle, route.getDistanceKm(), temperature, chargedKWh);
+            // Bateria w celu wynika z osi czasu symulacji; starsze trasy bez osi liczone są jak dotąd
+            routeTrackingService.outboundResult(route).ifPresentOrElse(
+                    result -> batterySimulationService.applySimulatedDrive(vehicle, result[0], result[1]),
+                    () -> batterySimulationService.applyDrive(vehicle, route.getDistanceKm(), temperature, chargedKWh));
+            routeTrackingService.recordReturnPath(route, vehicle, temperature);
             vehicleRepository.save(vehicle);
         });
-
-        routeTrackingService.recordReturnPath(route);
-        route.setArrivedAt(LocalDateTime.now());
         notifyManagers(route, "Dotarcie do celu na trasie " + describeRoute(route));
         return ResponseEntity.ok(routeEntityRepository.save(route));
     }
@@ -295,7 +300,9 @@ public class RouteController {
         // Powrót do bazy liczony jako ten sam dystans co trasa
         double temperature = weatherService.getCurrentTemperature(route.getStartLat(), route.getStartLng());
         vehicleRepository.findByIdForUpdate(route.getVehicleId()).ifPresent(vehicle -> {
-            batterySimulationService.applyDrive(vehicle, route.getDistanceKm(), temperature, 0);
+            routeTrackingService.returnResult(route).ifPresentOrElse(
+                    result -> batterySimulationService.applySimulatedDrive(vehicle, result[0], result[1]),
+                    () -> batterySimulationService.applyDrive(vehicle, route.getDistanceKm(), temperature, 0));
             if (StringUtils.hasText(route.getReturnBaseName())) {
                 vehicle.setCurrentBase(route.getReturnBaseName());
             }

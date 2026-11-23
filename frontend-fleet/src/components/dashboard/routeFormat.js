@@ -27,6 +27,22 @@ export const formatChargingStop = (stop) => {
 export const formatClock = (dateTime) =>
     new Date(dateTime).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
+export const formatSoc = (position) =>
+    position?.socPercent != null ? `Bateria: ${Math.round(position.socPercent)}%` : null;
+
+const STEP_LABELS = { DRIVE: 'Jazda', CHARGE: 'Ładowanie', AT_DESTINATION: 'Pobyt w celu', RETURN: 'Powrót do bazy' };
+
+// Etap z osi czasu symulacji, np. "Ładowanie: Lidl Częstochowa, 6 min, bateria 41% → 62%"
+export const formatTimelineStep = (step) => {
+    const parts = [step.stationName ? `${STEP_LABELS[step.type]}: ${step.stationName}` : STEP_LABELS[step.type]];
+    if (step.distanceKm > 0) parts.push(`${step.distanceKm.toFixed(1)} km`);
+    parts.push(step.durationMinutes != null ? formatMinutes(step.durationMinutes) : 'do zgłoszenia dojazdu');
+    if (Math.round(step.startSocPercent) !== Math.round(step.endSocPercent)) {
+        parts.push(`bateria ${Math.round(step.startSocPercent)}% → ${Math.round(step.endSocPercent)}%`);
+    }
+    return parts.join(', ');
+};
+
 // Szacowany czas dojazdu z symulowanej pozycji: do celu albo, w drodze powrotnej, do bazy
 export const formatEta = (position) => {
     if (!position?.eta) return null;

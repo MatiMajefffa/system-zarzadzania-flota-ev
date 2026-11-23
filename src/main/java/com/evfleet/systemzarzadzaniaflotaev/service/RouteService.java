@@ -54,10 +54,22 @@ public class RouteService {
      * Wyznacza trasę przez przystanki ładowania; punkty podawane jako [długość, szerokość]
      */
     public RouteResponseDto.Route getRouteThroughPoints(List<double[]> points) {
+        return fetchRouteThroughPoints(points, "");
+    }
+
+    /**
+     * Jak getRouteThroughPoints, ale z czasem i dystansem między każdą parą punktów geometrii,
+     * potrzebnymi do symulacji przejazdu (szybciej na drogach szybkiego ruchu, wolniej w mieście)
+     */
+    public RouteResponseDto.Route getTimedRouteThroughPoints(List<double[]> points) {
+        return fetchRouteThroughPoints(points, "&annotations=duration,distance");
+    }
+
+    private RouteResponseDto.Route fetchRouteThroughPoints(List<double[]> points, String extraParams) {
         String coordinates = points.stream()
                 .map(point -> String.format(Locale.US, "%.6f,%.6f", point[0], point[1]))
                 .collect(Collectors.joining(";"));
-        String url = String.format("%s/route/v1/driving/%s?geometries=geojson&overview=full", OSRM_URL, coordinates);
+        String url = String.format("%s/route/v1/driving/%s?geometries=geojson&overview=full%s", OSRM_URL, coordinates, extraParams);
 
         try {
             RouteResponseDto response = restClient.get()

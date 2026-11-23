@@ -112,6 +112,14 @@ public class BatterySimulationService {
         vehicle.setTotalMileage(mileage + distanceKm);
     }
 
+    // Rozlicza odcinek z osi czasu symulacji trasy: poziom baterii wynika z niej wprost
+    public void applySimulatedDrive(Vehicle vehicle, double energyKWh, double distanceKm) {
+        double percent = energyKWh / vehicle.getBatteryCapacityKWh() * 100;
+        vehicle.setStateOfCharge((int) Math.round(Math.clamp(percent, 0.0, 100.0)));
+        double mileage = vehicle.getTotalMileage() != null ? vehicle.getTotalMileage() : 0.0;
+        vehicle.setTotalMileage(mileage + distanceKm);
+    }
+
     // Rozpoczyna ładowanie w bazie do 100%; czas zależy od brakującej energii i mocy ładowarki
     public void startCharging(Vehicle vehicle) {
         double missingKWh = (100 - vehicle.getStateOfCharge()) / 100.0 * vehicle.getBatteryCapacityKWh();
