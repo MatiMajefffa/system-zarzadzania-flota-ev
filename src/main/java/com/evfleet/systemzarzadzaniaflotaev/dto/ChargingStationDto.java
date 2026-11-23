@@ -22,7 +22,7 @@ public class ChargingStationDto {
 
     private Boolean isAvailable;
 
-    // WOLNA, ZAJETA, NIEDOSTEPNA albo BRAK_DANYCH
+    // Status stacji
     private String status;
 
     private Integer freePoints;
@@ -33,7 +33,7 @@ public class ChargingStationDto {
 
     private Double pricePerKWh;
 
-    // EIPA, OCM albo TEST
+    // Źródło danych stacji
     private String source;
 
     @NotNull(message = "Szerokość geograficzna jest wymagana")

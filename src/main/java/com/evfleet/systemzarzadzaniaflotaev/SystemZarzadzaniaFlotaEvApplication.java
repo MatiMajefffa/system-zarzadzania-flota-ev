@@ -8,6 +8,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class SystemZarzadzaniaFlotaEvApplication {
 
+    // Uruchamia aplikację
     public static void main(String[] args) {
         SpringApplication.run(SystemZarzadzaniaFlotaEvApplication.class, args);
     }

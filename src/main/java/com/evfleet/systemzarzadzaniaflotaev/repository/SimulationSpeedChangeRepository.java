@@ -9,5 +9,6 @@ import java.util.List;
 @Repository
 public interface SimulationSpeedChangeRepository extends JpaRepository<SimulationSpeedChange, Long> {
 
+    // Zwraca historię zmian przyspieszenia
     List<SimulationSpeedChange> findAllByOrderByChangedAtAsc();
 }

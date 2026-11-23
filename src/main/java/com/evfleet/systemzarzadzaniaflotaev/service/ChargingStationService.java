@@ -17,19 +17,19 @@ public class ChargingStationService {
 
     private final ChargingStationRepository stationRepository;
 
-    // Pobranie wszystkich stacji
+    // Zwraca wszystkie stacje
     public List<ChargingStationDto> getAllStations() {
         return stationRepository.findAll().stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
-    // Pobranie stacji po ID
+    // Zwraca stację po ID
     public Optional<ChargingStationDto> getStationById(Long id) {
         return stationRepository.findById(id).map(this::convertToDto);
     }
 
-    // Wyszukiwanie stacji w promieniu (promień w kilometrach konwertowany na metry)
+    // Zwraca stacje w promieniu od punktu
     public List<ChargingStationDto> getStationsNearby(Double latitude, Double longitude, Double radiusKm) {
         Double radiusInMeters = radiusKm * 1000.0;
         return stationRepository.findStationsWithinRadius(latitude, longitude, radiusInMeters).stream()
@@ -37,7 +37,7 @@ public class ChargingStationService {
                 .collect(Collectors.toList());
     }
 
-    // Metoda pomocnicza mapująca encję na DTO
+    // Zamienia stację na DTO
     private ChargingStationDto convertToDto(ChargingStation station) {
         ChargingStationDto dto = new ChargingStationDto();
         dto.setId(station.getId());
@@ -58,6 +58,7 @@ public class ChargingStationService {
         return dto;
     }
 
+    // Zwraca źródło danych stacji
     private static String sourceOf(String externalId) {
         if (externalId == null) return "TEST";
         if (externalId.startsWith(ChargingStation.EIPA_PREFIX)) return "EIPA";

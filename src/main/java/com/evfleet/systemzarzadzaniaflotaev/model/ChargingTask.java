@@ -12,9 +12,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Zadanie dla kierowcy: podstawić pojazd z kolejki pod zwolnioną ładowarkę w bazie i podłączyć go.
- */
+// Zadanie podłączenia pojazdu do ładowarki w bazie
 @Entity
 @Table(name = "charging_tasks")
 @Getter
@@ -35,10 +33,10 @@ public class ChargingTask {
 
     private String vehicleRegistration;
 
-    // Nazwa bazy, w której stoi pojazd i ładowarka
+    // Baza pojazdu
     private String baseName;
 
-    // Kierowca, który ma podłączyć pojazd
+    // Kierowca, który podłącza pojazd
     @Column(nullable = false)
     private String employeeId;
 

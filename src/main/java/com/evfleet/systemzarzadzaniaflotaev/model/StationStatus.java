@@ -1,19 +1,17 @@
 package com.evfleet.systemzarzadzaniaflotaev.model;
 
-/**
- * Status stacji wyliczany z punktów ładowania w danych dynamicznych EIPA.
- */
+// Status stacji ładowania
 public enum StationStatus {
-    // Co najmniej jeden punkt jest sprawny i wolny
+    // Jest wolny punkt
     WOLNA,
-    // Punkty są sprawne, ale wszystkie zajęte
+    // Wszystkie punkty zajęte
     ZAJETA,
     // Żaden punkt nie działa
     NIEDOSTEPNA,
-    // Brak danych o statusie, np. stacje testowe albo z OpenChargeMap
+    // Brak danych o statusie
     BRAK_DANYCH;
 
-    // Stacja nadaje się na postój, jeśli jest wolna albo nie wiemy nic przeciwnego
+    // Sprawdza, czy można zaplanować postój na stacji
     public boolean allowsCharging() {
         return this == WOLNA || this == BRAK_DANYCH;
     }

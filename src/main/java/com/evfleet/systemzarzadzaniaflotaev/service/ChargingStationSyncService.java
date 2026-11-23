@@ -33,30 +33,28 @@ import java.util.Set;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
 
-/**
- * Synchronizuje stacje ładowania. Główne źródło to EIPA (UDT): dane statyczne pobierane na żądanie
- * i status punktów odświeżany cyklicznie. OpenChargeMap służy jako zapas, gdy EIPA nie odpowiada.
- */
+// Pobiera stacje ładowania z EIPA albo OpenChargeMap i odświeża ich status
 @Service
 public class ChargingStationSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(ChargingStationSyncService.class);
     private static final double DEFAULT_POWER_KW = 22.0;
 
-    // Ceny spoza tego zakresu (zł/kWh) traktujemy jako błędne wpisy operatorów
+    // Zakres poprawnych cen [zł/kWh]
     private static final double MIN_VALID_PRICE = 0.3;
     private static final double MAX_VALID_PRICE = 10.0;
 
-    // Dane punktu z pliku dynamic.json; hasStatus = false, gdy operator nie podaje statusu
+    // Status i ceny punktu ładowania z EIPA
     private record PointState(boolean hasStatus, boolean operational, boolean free, List<Double> pricesPerKWh) {
     }
 
-    // Lokalizacja z EIPA (baza) z zebranymi punktami ładowania jej stacji elektrycznych
+    // Lokalizacja EIPA z punktami ładowania
     private static final class PoolAggregate {
         final JsonNode pool;
         final Set<Long> pointIds = new HashSet<>();
         double maxPowerKw;
 
+        // Tworzy lokalizację z danych EIPA
         PoolAggregate(JsonNode pool) {
             this.pool = pool;
         }
@@ -73,12 +71,13 @@ public class ChargingStationSyncService {
     private final double centerLat;
     private final double centerLng;
     private final double radiusKm;
-    // Minimalny odstęp między pobraniami plików statycznych (limit UDT: 10 pobrań na godzinę, jedna synchronizacja to 3 pliki)
+    // Minimalny odstęp między pobraniami list stacji
     private final Duration staticMinInterval;
-    // Co ile dane statyczne uznajemy za nieaktualne i pobieramy automatycznie
+    // Wiek listy stacji, po którym jest pobierana ponownie
     private final Duration staticRefreshInterval;
     private final String ocmApiKey;
 
+    // Wczytuje ustawienia synchronizacji z konfiguracji
     public ChargingStationSyncService(ChargingStationRepository stationRepository,
                                       ExternalSyncStateRepository syncStateRepository,
                                       EipaClient eipaClient,
@@ -101,8 +100,7 @@ public class ChargingStationSyncService {
         this.ocmApiKey = ocmApiKey == null ? "" : ocmApiKey.trim();
     }
 
-    // Automatycznie pobiera listę stacji, gdy jej nie ma albo jest starsza niż static-refresh-hours.
-    // Pierwsze sprawdzenie chwilę po starcie aplikacji, potem cyklicznie.
+    // Cyklicznie pobiera listę stacji, gdy jej brakuje albo jest nieaktualna
     @Scheduled(initialDelayString = "${application.eipa.static-check-initial-delay-ms}",
             fixedDelayString = "${application.eipa.static-check-ms}")
     public void refreshStaticDataIfStale() {
@@ -125,6 +123,7 @@ public class ChargingStationSyncService {
         }
     }
 
+    // Pobiera stacje z EIPA, a gdy to się nie uda, z OpenChargeMap
     public synchronized StationSyncResultDto syncStations() {
         if (eipaClient.isConfigured()) {
             try {
@@ -133,7 +132,7 @@ public class ChargingStationSyncService {
                 throw e;
             } catch (Exception e) {
                 log.warn("Synchronizacja z EIPA nie powiodła się: {}", e.getMessage());
-                // Nie nadpisujemy danych EIPA uboższymi danymi z OCM, tylko zostawiamy poprzednie
+                // Zostawia poprzednie dane EIPA
                 if (stationRepository.existsByExternalIdStartingWith(ChargingStation.EIPA_PREFIX)) {
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                             "EIPA nie odpowiada, pozostawiono wcześniej pobrane stacje z EIPA");
@@ -147,7 +146,7 @@ public class ChargingStationSyncService {
         return syncFromOpenChargeMap();
     }
 
-    // Odświeża tylko statusy już zapisanych stacji EIPA, bez pobierania danych statycznych
+    // Cyklicznie odświeża status i ceny stacji EIPA
     @Scheduled(initialDelayString = "${application.eipa.status-refresh-ms}",
             fixedDelayString = "${application.eipa.status-refresh-ms}")
     public synchronized void refreshEipaStatuses() {
@@ -167,6 +166,7 @@ public class ChargingStationSyncService {
         }
     }
 
+    // Pobiera stacje z EIPA z zachowaniem limitu pobrań
     private StationSyncResultDto syncFromEipa() {
         ExternalSyncState state = staticSyncState();
         LocalDateTime now = LocalDateTime.now();
@@ -175,7 +175,7 @@ public class ChargingStationSyncService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Limit pobrań EIPA: kolejna synchronizacja możliwa za ok. " + minutesLeft + " min");
         }
-        // Zapis próby przed pobraniem: nieudane pobranie też zużywa limit
+        // Zapisuje czas próby pobrania
         state.setLastAttemptAt(now);
         syncStateRepository.save(state);
 
@@ -192,6 +192,7 @@ public class ChargingStationSyncService {
         }
     }
 
+    // Zwraca zapisany stan synchronizacji EIPA
     private ExternalSyncState staticSyncState() {
         return syncStateRepository.findById(ExternalSyncState.EIPA_STATIC).orElseGet(() -> {
             ExternalSyncState state = new ExternalSyncState();
@@ -200,10 +201,12 @@ public class ChargingStationSyncService {
         });
     }
 
+    // Sprawdza, czy od ostatniej próby minęło za mało czasu
     private boolean tooSoonForStaticDownload(ExternalSyncState state, LocalDateTime now) {
         return state.getLastAttemptAt() != null && state.getLastAttemptAt().plus(staticMinInterval).isAfter(now);
     }
 
+    // Pobiera bazy, stacje i punkty z EIPA i zapisuje lokalizacje w promieniu
     private StationSyncResultDto downloadEipaStations() {
         Map<Long, PoolAggregate> pools = new HashMap<>();
         for (JsonNode pool : eipaClient.fetch(Dataset.POOL)) {
@@ -214,7 +217,7 @@ public class ChargingStationSyncService {
             pools.put(pool.path("id").asLong(), new PoolAggregate(pool));
         }
 
-        // Stacja elektryczna -> baza; stacje zawieszone przez operatora pomijamy
+        // Przypisuje stacje elektryczne do lokalizacji
         Map<Long, PoolAggregate> poolByStation = new HashMap<>();
         for (JsonNode station : eipaClient.fetch(Dataset.STATION)) {
             if (!"E".equals(station.path("type").asText()) || station.path("suspended").asBoolean(false)) continue;
@@ -224,6 +227,7 @@ public class ChargingStationSyncService {
             }
         }
 
+        // Zbiera punkty ładowania i moc lokalizacji
         for (JsonNode point : eipaClient.fetch(Dataset.POINT)) {
             PoolAggregate pool = poolByStation.get(point.path("station_id").asLong());
             if (pool == null) continue;
@@ -257,6 +261,7 @@ public class ChargingStationSyncService {
                 "Pobrano " + stations.size() + " lokalizacji ładowania z EIPA");
     }
 
+    // Pobiera status i ceny wszystkich punktów z EIPA
     private Map<Long, PointState> fetchPointStates() {
         Map<Long, PointState> states = new HashMap<>();
         for (JsonNode item : eipaClient.fetch(Dataset.DYNAMIC)) {
@@ -280,6 +285,7 @@ public class ChargingStationSyncService {
         return states;
     }
 
+    // Ustawia status i cenę stacji na podstawie jej punktów
     private void applyEipaStatus(ChargingStation station, Map<Long, PointState> states, LocalDateTime updatedAt) {
         int total = station.getEipaPointIds().size();
         int free = 0;
@@ -306,7 +312,7 @@ public class ChargingStationSyncService {
         station.applyStatus(status, withData > 0 ? free : null, total, updatedAt);
     }
 
-    // Punkty mają po kilka taryf, więc za cenę stacji przyjmujemy medianę
+    // Zwraca medianę wartości
     private static Double median(List<Double> values) {
         if (values.isEmpty()) return null;
         List<Double> sorted = values.stream().sorted().toList();
@@ -314,7 +320,7 @@ public class ChargingStationSyncService {
         return sorted.size() % 2 == 1 ? sorted.get(middle) : (sorted.get(middle - 1) + sorted.get(middle)) / 2;
     }
 
-    // Moc punktu: największa z deklarowanych trybów ładowania i złączy
+    // Zwraca największą moc punktu ładowania
     private static double maxPower(JsonNode point) {
         double max = 0;
         for (String field : List.of("charging_solutions", "connectors")) {
@@ -325,6 +331,7 @@ public class ChargingStationSyncService {
         return max;
     }
 
+    // Tworzy nazwę stacji z nazwy lokalizacji i miasta
     private static String displayName(JsonNode pool) {
         String name = pool.path("name").asText("").trim();
         String city = pool.path("city").asText("").trim();
@@ -334,10 +341,12 @@ public class ChargingStationSyncService {
         return city.isEmpty() || name.toLowerCase().contains(city.toLowerCase()) ? name : name + ", " + city;
     }
 
+    // Sprawdza, czy rekord ma współrzędne
     private static boolean hasCoordinates(JsonNode node) {
         return node.path("latitude").isNumber() && node.path("longitude").isNumber();
     }
 
+    // Pobiera stacje z OpenChargeMap
     private StationSyncResultDto syncFromOpenChargeMap() {
         String url = "https://api.openchargemap.io/v3/poi/?" +
                 "output=json" +
@@ -381,7 +390,7 @@ public class ChargingStationSyncService {
             station.setName(addressInfo.path("Title").asText("Stacja Ładowania EV"));
             station.setPowerKW(powerKw);
             station.setLocation(point(lat, lng));
-            // OCM nie podaje bieżącego statusu punktów
+            // Ustawia brak danych o statusie
             station.applyStatus(StationStatus.BRAK_DANYCH, null, null, null);
             stations.add(station);
         }
@@ -391,16 +400,16 @@ public class ChargingStationSyncService {
                 "EIPA niedostępne, pobrano " + stations.size() + " stacji z OpenChargeMap (bez statusu)");
     }
 
+    // Zastępuje wszystkie stacje w bazie nową listą
     private void replaceAllStations(List<ChargingStation> stations) {
         transactionTemplate.executeWithoutResult(tx -> {
-            // deleteAll usuwa też powiązane punkty z tabeli charging_station_points
             stationRepository.deleteAll();
             stationRepository.flush();
             stationRepository.saveAll(stations);
         });
     }
 
-    // Geometria PostGIS (SRID 4326: X=Longitude, Y=Latitude)
+    // Tworzy punkt geograficzny ze współrzędnych
     private org.locationtech.jts.geom.Point point(double lat, double lng) {
         return geometryFactory.createPoint(new Coordinate(lng, lat));
     }

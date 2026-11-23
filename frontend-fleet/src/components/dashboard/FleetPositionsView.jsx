@@ -4,16 +4,21 @@ import { getPhaseLabel, useDriverPositions } from './driverPositions';
 import { formatEta, formatSoc } from './routeFormat';
 import SimulationSpeedControl from './SimulationSpeedControl';
 
+// Ujednolica nazwę bazy (bez przedrostka "Baza")
 const normalizeBaseName = (name) => name.trim().toLowerCase().replace(/^baza\s+/, '');
 
+// Zwraca imię i nazwisko kierowcy
 const getDriverName = (driver) => (driver.firstName ? `${driver.firstName} ${driver.lastName}` : driver.email);
 
+// Mapa pozycji pojazdów w trasie i w bazach
 export default function FleetPositionsView({ vehicles, bases, activeRoutes, drivers, carIcon, baseIcon }) {
     const positions = useDriverPositions();
 
+    // Dopasowuje pozycje do aktywnych tras
     const routes = positions.map((position) => activeRoutes.find((route) => route.id === position.routeId));
     const movingVehicleIds = new Set(routes.filter(Boolean).map((route) => route.vehicleId));
 
+    // Grupuje stojące pojazdy według baz
     const parkedByBase = bases.map((base) => ({
         base,
         vehicles: vehicles.filter((vehicle) => !movingVehicleIds.has(vehicle.id)
@@ -22,13 +27,14 @@ export default function FleetPositionsView({ vehicles, bases, activeRoutes, driv
 
     return (
         <Box sx={{ height: 'calc(100vh - 112px)', minHeight: 500, borderRadius: 2, overflow: 'hidden', position: 'relative' }}>
-            {/* Nad mapą (Leaflet ma własne warstwy z wysokim z-index) */}
+            {/* Przyspieszenie symulacji nad mapą */}
             <Box sx={{ position: 'absolute', top: 12, right: 12, zIndex: 1000 }}>
                 <SimulationSpeedControl />
             </Box>
             <MapContainer center={[50.27, 19.02]} zoom={9} style={{ height: '100%', width: '100%' }}>
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 
+                {/* Znaczniki baz z pojazdami */}
                 {parkedByBase.map(({ base, vehicles: parked }) => (
                     <Marker key={`base-${base.id}`} position={[base.latitude, base.longitude]} icon={baseIcon}>
                         <Popup>
@@ -40,6 +46,7 @@ export default function FleetPositionsView({ vehicles, bases, activeRoutes, driv
                     </Marker>
                 ))}
 
+                {/* Znaczniki pojazdów w trasie */}
                 {positions.map((position, index) => {
                     const route = routes[index];
                     const driver = route && drivers.find((candidate) => String(candidate.id) === String(route.employeeId));

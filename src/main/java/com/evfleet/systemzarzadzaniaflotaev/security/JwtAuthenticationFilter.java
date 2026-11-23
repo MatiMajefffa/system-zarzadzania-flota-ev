@@ -23,6 +23,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
 
+    // Ustawia zalogowanego użytkownika na podstawie tokenu JWT
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
@@ -40,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         jwt = authHeader.substring(7);
 
-        // Ignorowanie wartości niepoprawnych, 'undefined' lub 'null' przesyłanych z frontendu
+        // Pomija pusty token
         if (jwt.equals("undefined") || jwt.equals("null") || jwt.trim().isEmpty()) {
             filterChain.doFilter(request, response);
             return;
@@ -63,7 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
         } catch (Exception e) {
-            // Przechwycenie niepoprawnego lub wygasłego tokenu (zamiast zgłaszania wyjątku 500)
+            // Loguje błąd niepoprawnego tokenu
             logger.error("Błąd weryfikacji tokenu JWT: " + e.getMessage());
         }
 

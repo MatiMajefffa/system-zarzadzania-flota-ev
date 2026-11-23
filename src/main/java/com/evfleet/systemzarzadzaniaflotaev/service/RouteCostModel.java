@@ -4,15 +4,12 @@ import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/**
- * Parametry kosztu trasy używane do wyboru stacji ładowania i najtańszego pojazdu.
- * Wszystkie kwoty w złotych, wartości do zmiany w application.properties.
- */
+// Parametry kosztu trasy [zł]
 @Component
 @Getter
 public class RouteCostModel {
 
-    // Prędkość, z jaką liczony jest zjazd z trasy do stacji i z powrotem
+    // Prędkość zjazdu do stacji
     private static final double DETOUR_SPEED_KMH = 40.0;
 
     private final double depotEnergyPrice;
@@ -21,6 +18,7 @@ public class RouteCostModel {
     private final double lowSocThresholdPercent;
     private final double lowSocPenaltyPerPercent;
 
+    // Wczytuje parametry kosztu z konfiguracji
     public RouteCostModel(@Value("${application.costs.depot-energy-price}") double depotEnergyPrice,
                           @Value("${application.costs.public-energy-price}") double defaultPublicEnergyPrice,
                           @Value("${application.costs.driver-cost-per-hour}") double driverCostPerHour,
@@ -33,21 +31,22 @@ public class RouteCostModel {
         this.lowSocPenaltyPerPercent = lowSocPenaltyPerPercent;
     }
 
-    // Cena na stacji z EIPA albo średnia rynkowa, gdy stacja jej nie podaje
+    // Zwraca cenę stacji albo cenę domyślną
     public double publicPrice(Double stationPricePerKWh) {
         return stationPricePerKWh != null && stationPricePerKWh > 0 ? stationPricePerKWh : defaultPublicEnergyPrice;
     }
 
-    // Szacowany czas zjazdu do stacji oddalonej od trasy o offsetKm (tam i z powrotem)
+    // Zwraca czas zjazdu do stacji i powrotu na trasę
     public double detourMinutes(double offsetKm) {
         return 2 * offsetKm / DETOUR_SPEED_KMH * 60;
     }
 
+    // Zwraca koszt czasu kierowcy
     public double timeCost(double minutes) {
         return minutes * driverCostPerMinute;
     }
 
-    // Kara za powrót z baterią poniżej progu: pojazd będzie dłużej niedostępny przez ładowanie w bazie
+    // Zwraca karę za powrót z niską baterią
     public double lowSocPenalty(double finalSocPercent) {
         return Math.max(0, lowSocThresholdPercent - finalSocPercent) * lowSocPenaltyPerPercent;
     }

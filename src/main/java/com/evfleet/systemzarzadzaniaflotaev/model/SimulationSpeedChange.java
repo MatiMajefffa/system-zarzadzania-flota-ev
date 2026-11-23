@@ -12,10 +12,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * Zmiana przyspieszenia symulacji przejazdów. Historia zmian pozwala przeliczyć czas rzeczywisty
- * na czas symulacji także dla tras rozpoczętych przed zmianą, więc pozycje pojazdów nie przeskakują.
- */
+// Zmiana przyspieszenia symulacji
 @Entity
 @Table(name = "simulation_speed_changes")
 @Getter
@@ -27,14 +24,15 @@ public class SimulationSpeedChange {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Od tej chwili obowiązuje podane przyspieszenie
+    // Chwila zmiany
     @Column(nullable = false)
     private LocalDateTime changedAt;
 
-    // Ile razy symulacja biegnie szybciej niż czas rzeczywisty
+    // Przyspieszenie symulacji
     @Column(nullable = false)
     private Double speed;
 
+    // Tworzy zmianę przyspieszenia
     public SimulationSpeedChange(LocalDateTime changedAt, double speed) {
         this.changedAt = changedAt;
         this.speed = speed;

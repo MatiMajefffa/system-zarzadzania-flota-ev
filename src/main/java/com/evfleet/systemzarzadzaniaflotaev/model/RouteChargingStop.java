@@ -16,11 +16,11 @@ public class RouteChargingStop {
     private double longitude;
     private double chargeKWh;
     private double chargingMinutes;
-    // Puste dla tras zapisanych przed dodaniem tych pól
+    // Moc ładowania i poziom baterii na postoju
     private Double chargingPowerKW;
     private Double arrivalSocPercent;
     private Double targetSocPercent;
-    // Cena za kWh na stacji w chwili planowania i koszt energii pobranej na postoju [zł]
+    // Cena za kWh i koszt postoju
     private Double pricePerKWh;
     private Double costPln;
 }

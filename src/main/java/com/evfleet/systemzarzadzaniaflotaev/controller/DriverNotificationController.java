@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Set;
 
-// Kierowca ma dostęp wyłącznie do własnych powiadomień - ID pochodzi z tokenu, a nie z żądania
+// Powiadomienia kierowców
 @RestController
 @RequestMapping("/api/driver-notifications")
 @RequiredArgsConstructor
@@ -29,12 +29,13 @@ public class DriverNotificationController {
     private final UserRepository userRepository;
 
     public record SendMessageRequest(Long employeeId, String message, Boolean important) {
+        // Sprawdza, czy wiadomość jest oznaczona jako ważna
         boolean isImportant() {
             return Boolean.TRUE.equals(important);
         }
     }
 
-    // Wiadomość od menedżera do wybranego kierowcy
+    // Wysyła wiadomość od menedżera do kierowcy
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> sendMessage(@RequestBody SendMessageRequest request) {
@@ -54,11 +55,13 @@ public class DriverNotificationController {
         return ResponseEntity.ok(notificationRepository.save(notification));
     }
 
+    // Zwraca powiadomienia zalogowanego kierowcy
     @GetMapping
     public ResponseEntity<List<DriverNotification>> getMyNotifications() {
         return ResponseEntity.ok(notificationRepository.findByEmployeeIdOrderByCreatedAtDesc(currentEmployeeId()));
     }
 
+    // Zmienia status powiadomienia kierowcy
     @PatchMapping("/{id}/status")
     public ResponseEntity<DriverNotification> updateStatus(@PathVariable Long id, @RequestParam String status) {
         if (!ALLOWED_STATUSES.contains(status)) {
@@ -73,6 +76,7 @@ public class DriverNotificationController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // Usuwa powiadomienie kierowcy
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         return notificationRepository.findByIdAndEmployeeId(id, currentEmployeeId())
@@ -83,6 +87,7 @@ public class DriverNotificationController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // Zwraca ID zalogowanego kierowcy
     private String currentEmployeeId() {
         return String.valueOf(SecurityUtils.getCurrentUserId());
     }

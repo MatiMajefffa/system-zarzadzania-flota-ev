@@ -15,14 +15,16 @@ import java.util.Optional;
 @Repository
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
-    // Znajdź pojazdy o konkretnym statusie (np. DOSTEPNY, W_TRASIE)
+    // Zwraca pojazdy o danym statusie
     List<Vehicle> findByStatus(VehicleStatus status);
 
+    // Sprawdza, czy istnieje pojazd o tym numerze
     boolean existsByRegistrationNumber(String registrationNumber);
 
+    // Zwraca pojazd po numerze rejestracyjnym
     Optional<Vehicle> findByRegistrationNumber(String registrationNumber);
 
-    // Blokada wiersza, aby dwa równoczesne zlecenia nie zarezerwowały tego samego pojazdu
+    // Zwraca pojazd z blokadą wiersza do zapisu
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.id = :id")
     Optional<Vehicle> findByIdForUpdate(@Param("id") Long id);

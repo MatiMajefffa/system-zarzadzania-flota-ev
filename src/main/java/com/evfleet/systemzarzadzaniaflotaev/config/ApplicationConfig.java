@@ -19,6 +19,7 @@ public class ApplicationConfig {
 
     private final UserRepository repository;
 
+    // Wczytuje pracownika po ID podanym jako login
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> {
@@ -32,19 +33,21 @@ public class ApplicationConfig {
         };
     }
 
+    // Tworzy dostawcę uwierzytelniania z hasłami BCrypt
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        // Przekazanie userDetailsService bezpośrednio w konstruktorze naprawia Twój błąd
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService());
         authProvider.setPasswordEncoder(passwordEncoder());
         return authProvider;
     }
 
+    // Udostępnia menedżera uwierzytelniania Springa
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
 
+    // Tworzy koder haseł BCrypt
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest
 class SystemZarzadzaniaFlotaEvApplicationTests {
 
+    // Sprawdza, czy aplikacja się uruchamia
     @Test
     void contextLoads() {
     }

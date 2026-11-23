@@ -18,17 +18,19 @@ public class AuthenticationController {
 
     private final AuthenticationService service;
 
+    // Rejestruje nowego użytkownika
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         return ResponseEntity.ok(service.register(request));
     }
 
+    // Loguje użytkownika i zwraca token JWT
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> authenticate(@RequestBody AuthRequest request) {
         return ResponseEntity.ok(service.authenticate(request));
     }
 
-    // NOWY ENDPOINT: Odzyskiwanie ID po adresie e-mail
+    // Zwraca ID pracownika po adresie e-mail
     @GetMapping("/get-id-by-email")
     public ResponseEntity<?> getIdByEmail(@RequestParam String email) {
         try {

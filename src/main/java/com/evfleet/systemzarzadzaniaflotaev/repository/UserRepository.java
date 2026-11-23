@@ -9,10 +9,10 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    // Metoda do wyszukiwania użytkownika po adresie e-mail
+    // Zwraca użytkownika po e-mailu
     Optional<User> findByEmail(String email);
 
-    // Metoda do pobierania listy użytkowników o określonej roli (np. DRIVER)
+    // Zwraca użytkowników o danej roli
     List<User> findByRole(Role role);
 
 }

@@ -5,19 +5,23 @@ import {
 } from '@mui/material';
 import EvStationIcon from '@mui/icons-material/EvStation';
 
+// Zwraca nagłówki z tokenem
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' });
 
+// Zwraca godzinę w formacie HH:MM
 const formatTime = (value) => new Date(value).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
+// Zwraca imię i nazwisko kierowcy
 const getDriverName = (driver) => (driver.firstName ? `${driver.firstName} ${driver.lastName}` : driver.email);
 
-// Ładowarki w bazach: kto się ładuje, kto czeka w kolejce i zlecanie kierowcy podłączenia auta
+// Panel ładowarek w bazach: ładowanie, kolejka i zlecanie podłączenia
 export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onChanged }) {
     const [bases, setBases] = useState([]);
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
     const [assignTarget, setAssignTarget] = useState(null);
     const [selectedDriver, setSelectedDriver] = useState('');
 
+    // Pobiera stan ładowarek
     const loadStatus = useCallback(async () => {
         try {
             const response = await fetch('/api/base-charging/status', { headers: authHeaders() });
@@ -28,11 +32,13 @@ export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onC
         }
     }, []);
 
+    // Odświeża stan ładowarek
     const refresh = useCallback(async () => {
         const data = await loadStatus();
         if (data) setBases(data);
     }, [loadStatus]);
 
+    // Odświeża stan ładowarek co 10 s
     useEffect(() => {
         let active = true;
         const update = () => loadStatus().then((data) => { if (active && data) setBases(data); });
@@ -41,6 +47,7 @@ export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onC
         return () => { active = false; clearInterval(intervalId); };
     }, [loadStatus]);
 
+    // Wysyła akcję i pokazuje wynik
     const post = async (url, body, successText) => {
         try {
             const response = await fetch(url, { method: 'POST', headers: authHeaders(), body: body ? JSON.stringify(body) : undefined });
@@ -58,11 +65,14 @@ export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onC
         }
     };
 
+    // Kierowcy z aktywną trasą
     const busyDriverIds = new Set(activeRoutes.map((route) => String(route.employeeId)));
+    // Kierowcy z bazy wybranego pojazdu
     const baseDrivers = assignTarget
         ? drivers.filter((driver) => Number(driver.baseId) === Number(assignTarget.base.baseId))
         : [];
 
+    // Zleca podłączenie wybranemu kierowcy
     const handleAssign = async () => {
         const ok = await post('/api/base-charging/tasks',
             { vehicleId: assignTarget.vehicle.vehicleId, employeeId: String(selectedDriver) },
@@ -85,6 +95,7 @@ export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onC
             </Typography>
             {feedback.text && <Alert severity={feedback.type} sx={{ mb: 1 }} onClose={() => setFeedback({ text: '' })}>{feedback.text}</Alert>}
 
+            {/* Tabela ładowarek w bazach */}
             <TableContainer>
                 <Table size="small">
                     <TableHead>
@@ -144,6 +155,7 @@ export default function BaseChargingPanel({ drivers = [], activeRoutes = [], onC
                 </Table>
             </TableContainer>
 
+            {/* Okno wyboru kierowcy do podłączenia */}
             <Dialog open={Boolean(assignTarget)} onClose={() => setAssignTarget(null)} maxWidth="xs" fullWidth>
                 {assignTarget && (
                     <>

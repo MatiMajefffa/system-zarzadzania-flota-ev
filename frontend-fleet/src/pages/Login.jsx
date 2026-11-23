@@ -4,13 +4,14 @@ import {
 } from '@mui/material';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 
+// Ekran logowania, rejestracji i odzyskiwania ID
 const Login = () => {
     const [isRegisterMode, setIsRegisterMode] = useState(false);
-    const [isRecoveryMode, setIsRecoveryMode] = useState(false); // NOWY STAN: tryb odzyskiwania ID
+    const [isRecoveryMode, setIsRecoveryMode] = useState(false); // Tryb odzyskiwania ID
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState({ text: '', type: '' });
 
-    // Stan formularza
+    // Dane formularza
     const [formData, setFormData] = useState({
         employeeId: '',
         email: '',
@@ -22,10 +23,12 @@ const Login = () => {
 
     const [recoveryEmail, setRecoveryEmail] = useState(''); // Email do odzyskiwania ID
 
+    // Zapisuje zmianę pola formularza
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    // Przełącza logowanie i rejestrację
     const toggleMode = () => {
         setIsRegisterMode(!isRegisterMode);
         setIsRecoveryMode(false);
@@ -33,6 +36,7 @@ const Login = () => {
         setFormData({ employeeId: '', email: '', password: '', firstname: '', lastname: '', secretCode: '' });
     };
 
+    // Przełącza tryb odzyskiwania ID
     const toggleRecoveryMode = () => {
         setIsRecoveryMode(!isRecoveryMode);
         setIsRegisterMode(false);
@@ -40,7 +44,7 @@ const Login = () => {
         setRecoveryEmail('');
     };
 
-    // Obsługa logowania i rejestracji
+    // Loguje albo rejestruje użytkownika
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -90,7 +94,7 @@ const Login = () => {
         }
     };
 
-    // NOWA FUNKCJA: Obsługa żądania odzyskania ID po adresie email
+    // Wysyła prośbę o ID po adresie e-mail
     const handleRecoverId = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -141,7 +145,7 @@ const Login = () => {
                     </Alert>
                 )}
 
-                {/* FORMULARZ ODZYSKIWANIA ID */}
+                {/* Formularz odzyskiwania ID */}
                 {isRecoveryMode ? (
                     <Box component="form" onSubmit={handleRecoverId} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
                         <TextField
@@ -164,7 +168,7 @@ const Login = () => {
                         </Button>
                     </Box>
                 ) : (
-                    /* FORMULARZ LOGOWANIA / REJESTRACJI */
+                    // Formularz logowania i rejestracji
                     <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
                         {isRegisterMode ? (
                             <>
@@ -241,7 +245,7 @@ const Login = () => {
                     </Box>
                 )}
 
-                {/* PRZYCISKI NAWIGACYJNE DO PRZEŁĄCZANIA WIDOKÓW */}
+                {/* Przyciski zmiany trybu */}
                 <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {!isRecoveryMode && !isRegisterMode && (
                         <Link

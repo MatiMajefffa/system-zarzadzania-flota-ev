@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { MenuItem, TextField, Tooltip } from '@mui/material';
 
-// Przyspieszenie symulacji przejazdów: 1 = czas rzeczywisty, 60 = godzina jazdy w minutę
+// Dostępne przyspieszenia symulacji
 const SPEEDS = [1, 10, 30, 60, 120, 300];
 
+// Zwraca nagłówek z tokenem
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
+// Pole wyboru przyspieszenia symulacji
 export default function SimulationSpeedControl() {
     const [speed, setSpeed] = useState('');
     const [saving, setSaving] = useState(false);
 
+    // Pobiera aktualne przyspieszenie
     useEffect(() => {
         fetch('/api/simulation/speed', { headers: authHeaders() })
             .then((response) => (response.ok ? response.json() : null))
@@ -17,6 +20,7 @@ export default function SimulationSpeedControl() {
             .catch((err) => console.error(err));
     }, []);
 
+    // Zapisuje wybrane przyspieszenie
     const handleChange = async (event) => {
         const value = Number(event.target.value);
         setSaving(true);
@@ -34,7 +38,7 @@ export default function SimulationSpeedControl() {
         }
     };
 
-    // Wartość spoza listy (np. ustawiona w konfiguracji) też musi dać się wyświetlić
+    // Dodaje do listy wartość spoza listy
     const options = speed !== '' && !SPEEDS.includes(speed) ? [...SPEEDS, speed].sort((a, b) => a - b) : SPEEDS;
 
     return (

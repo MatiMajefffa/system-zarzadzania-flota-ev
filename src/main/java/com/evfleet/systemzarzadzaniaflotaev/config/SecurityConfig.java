@@ -29,16 +29,18 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
 
+    // Ustawia hierarchię ról: ADMIN > MANAGER > DRIVER
     @Bean
     public RoleHierarchy roleHierarchy() {
         String hierarchy = "ROLE_ADMIN > ROLE_MANAGER \n ROLE_MANAGER > ROLE_DRIVER";
         return RoleHierarchyImpl.fromHierarchy(hierarchy);
     }
 
+    // Konfiguruje zabezpieczenia endpointów i filtr JWT
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // 1. Dodajemy obsługę CORS na poziomie filtrów Spring Security
+                // Włącza CORS
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
@@ -52,7 +54,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // 2. Definiujemy reguły CORS dla aplikacji React (port 5173)
+    // Zezwala na zapytania z frontendu na porcie 5173
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

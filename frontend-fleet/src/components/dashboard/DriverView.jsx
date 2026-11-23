@@ -14,12 +14,14 @@ import { formatChargingStop, formatEta, formatSoc, formatTimelineStep } from './
 import { getPhaseLabel } from './driverPositions';
 import ChargingTasksCard from './ChargingTasksCard';
 
+// Zamienia minuty na tekst "1 h 5 min"
 const formatDuration = (minutes) => {
     if (minutes == null) return '—';
     const hours = Math.floor(minutes / 60);
     return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 };
 
+// Panel kierowcy: zlecenia, przebieg trasy i zgłoszenia
 export default function DriverView({
                                        message, setMessage, tripStage, lastRoute, routeHistory,
                                        routeResult, photos, handlePhotoUpload,
@@ -70,11 +72,12 @@ export default function DriverView({
                 />
             )}
 
+            {/* Zadania podłączenia do ładowarki */}
             <ChargingTasksCard />
 
             {tripStage === 'IDLE' && (
                 <Grid container spacing={3}>
-                    {/* Sekcja wyświetlająca przypisaną trasę od menedżera */}
+                    {/* Przypisane zlecenie */}
                     <Grid item xs={12} md={5}>
                         <Paper sx={{ p: 3, height: '100%', borderTop: '4px solid #1976d2', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                             <Box>
@@ -106,6 +109,7 @@ export default function DriverView({
                         </Paper>
                     </Grid>
 
+                    {/* Historia tras kierowcy */}
                     <Grid item xs={12} md={7}>
                         <Paper sx={{ p: 3, height: '100%', borderTop: '4px solid #2e7d32' }}>
                             <Typography variant="h6" gutterBottom color="success.main">
@@ -142,7 +146,7 @@ export default function DriverView({
                 </Grid>
             )}
 
-            {/* Aktywny etap podróży (Odbiór -> Trasa -> Zwrot) */}
+            {/* Aktywny etap podróży */}
             {routeResult && tripStage !== 'IDLE' && (
                 <Paper sx={{ p: 3, border: '2px solid #1976d2' }}>
                     <Typography variant="h6" color="primary" gutterBottom>
@@ -167,6 +171,7 @@ export default function DriverView({
                         </Grid>
                     </Grid>
 
+                    {/* Faza, bateria, ETA i etapy przejazdu */}
                     {currentLocation?.phase && (
                         <Alert severity="info" sx={{ mb: 3 }}>
                             <strong>{getPhaseLabel(currentLocation)}</strong>
@@ -182,6 +187,7 @@ export default function DriverView({
                         </Alert>
                     )}
 
+                    {/* Przyciski etapu podróży */}
                     <Box sx={{ p: 2, backgroundColor: '#f5f5f5', borderRadius: 2, mb: 3, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                         {tripStage === 'PICKUP' && (
                             <>
@@ -218,6 +224,7 @@ export default function DriverView({
                         )}
                     </Box>
 
+                    {/* Mapa trasy z pozycją pojazdu */}
                     {routeWaypoints.start && routeWaypoints.end && (
                         <Box sx={{ height: 450, width: '100%', borderRadius: 2, overflow: 'hidden', border: '1px solid #ccc', position: 'relative' }}>
                             <MapContainer center={[routeWaypoints.start.lat, routeWaypoints.start.lng]} zoom={10} style={{ height: '100%', width: '100%' }}>

@@ -9,13 +9,15 @@ import java.util.Optional;
 
 @Repository
 public interface ReportRepository extends JpaRepository<Report, Long> {
-    // Wyszukiwanie zgłoszeń dla konkretnego auta
+    // Zwraca zgłoszenia pojazdu
     List<Report> findByVehicleRegistration(String vehicleRegistration);
 
-    // Pobieranie wszystkich zgłoszeń posortowanych od najnowszego do najstarszego
+    // Zwraca wszystkie zgłoszenia od najnowszego
     List<Report> findAllByOrderByCreatedAtDesc();
 
+    // Zwraca zgłoszenia pracownika od najnowszego
     List<Report> findByEmployeeIdOrderByCreatedAtDesc(String employeeId);
 
+    // Zwraca zgłoszenie, jeśli należy do pracownika
     Optional<Report> findByIdAndEmployeeId(Long id, String employeeId);
 }

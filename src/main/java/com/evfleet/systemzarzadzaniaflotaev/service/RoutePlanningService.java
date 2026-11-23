@@ -16,11 +16,12 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+// Planuje trasy i wybiera najtańszy pojazd
 @Service
 @RequiredArgsConstructor
 public class RoutePlanningService {
 
-    // Stacje oddalone od trasy o więcej niż tyle metrów nie są brane pod uwagę
+    // Szerokość korytarza stacji wzdłuż trasy [m]
     private static final double STATION_CORRIDOR_METERS = 5000;
     private static final int MAX_ROUTE_POINTS_IN_QUERY = 500;
 
@@ -31,22 +32,19 @@ public class RoutePlanningService {
     private final ChargingStopPlanner chargingStopPlanner;
     private final RouteCostModel costModel;
 
-    // Trasa bezpośrednia i stacje w jej korytarzu są wspólne dla wszystkich porównywanych pojazdów
-    // speedFactor: mnożnik zużycia wynikający z prędkości na fragmentach trasy (miasto, drogi szybkiego ruchu)
+    // Dane trasy wspólne dla porównywanych pojazdów
     private record RouteContext(double startLon, double startLat, double endLon, double endLat, double temperature,
                                 RouteResponseDto.Route directRoute, List<ChargingStation> stationsOnRoute, double speedFactor) {
     }
 
+    // Planuje trasę dla wskazanego pojazdu
     public RoutePlanResult planRoute(Long vehicleId, double startLon, double startLat, double endLon, double endLat, double temperature) {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new RuntimeException("Nie znaleziono pojazdu"));
         return planForVehicle(vehicle, buildContext(startLon, startLat, endLon, endLat, temperature));
     }
 
-    /**
-     * Planuje trasę dla każdego pojazdu-kandydata i wybiera ten o najniższym koszcie:
-     * energia (z bazy i z ładowarek po drodze), czas kierowcy oraz kara za powrót z niską baterią.
-     */
+    // Planuje trasę dla każdego kandydata i wybiera najtańszy pojazd
     public RoutePlanResult planCheapestVehicle(List<Vehicle> candidates, double startLon, double startLat,
                                                double endLon, double endLat, double temperature) {
         RouteContext context = buildContext(startLon, startLat, endLon, endLat, temperature);
@@ -76,6 +74,7 @@ public class RoutePlanningService {
         return best;
     }
 
+    // Wyznacza trasę bezpośrednią, stacje w korytarzu i mnożnik prędkości
     private RouteContext buildContext(double startLon, double startLat, double endLon, double endLat, double temperature) {
         RouteResponseDto.Route directRoute = routeService.getTimedRouteThroughPoints(
                 List.of(new double[]{startLon, startLat}, new double[]{endLon, endLat}));
@@ -85,6 +84,7 @@ public class RoutePlanningService {
                 BatterySimulationService.getRouteSpeedFactor(directRoute));
     }
 
+    // Planuje trasę, postoje i koszt dla pojazdu
     private RoutePlanResult planForVehicle(Vehicle vehicle, RouteContext context) {
         double consumption = batterySimulationService.getConsumption(vehicle, context.temperature()) * context.speedFactor();
         double capacityKWh = vehicle.getBatteryCapacityKWh();
@@ -115,23 +115,24 @@ public class RoutePlanningService {
         result.setTotalDistanceKm(finalRoute.getDistance() / 1000.0);
         result.setDrivingMinutes(drivingMinutes);
         result.setChargingMinutes(chargingMinutes);
-        // Czas dojazdu do celu: jazda z OSRM plus postoje ładowania
+        // Czas dojazdu: jazda i ładowanie
         result.setTotalDurationMinutes(drivingMinutes + chargingMinutes);
         result.setRouteCoordinates(finalRoute.getGeometry().getCoordinates());
         result.setRequiresChargingStop(!stops.isEmpty());
         result.setChargingStops(stops.stream().map(this::toChargingStop).toList());
 
-        // Powrót liczony po trasie bezpośredniej z celu do bazy
+        // Dystans tam i z powrotem
         double roundTripKm = (finalRoute.getDistance() + context.directRoute().getDistance()) / 1000.0;
         result.setCost(calculateCost(vehicle, roundTripKm * consumption, currentEnergyKWh, stops, drivingMinutes + chargingMinutes));
         return result;
     }
 
+    // Liczy koszt trasy i jego składniki
     private RouteCost calculateCost(Vehicle vehicle, double roundTripKWh, double startEnergyKWh,
                                     List<ChargingStopPlanner.PlannedStop> stops, double tripMinutes) {
         double publicKWh = stops.stream().mapToDouble(ChargingStopPlanner.PlannedStop::chargeKWh).sum();
         double publicCost = stops.stream().mapToDouble(ChargingStopPlanner.PlannedStop::costPln).sum();
-        // Energię zużytą z baterii (poza tą doładowaną po drodze) trzeba będzie uzupełnić w bazie
+        // Energia do uzupełnienia w bazie
         double depotKWh = Math.max(0, roundTripKWh - publicKWh);
         double depotCost = depotKWh * costModel.getDepotEnergyPrice();
         double timeCost = costModel.timeCost(tripMinutes);
@@ -142,7 +143,7 @@ public class RoutePlanningService {
                 depotCost + publicCost + timeCost + lowSocPenalty);
     }
 
-    // Uzasadnienie wyboru pokazywane menedżerowi
+    // Tworzy opis wyboru pojazdu dla menedżera
     private String describeChoice(RoutePlanResult best, List<RoutePlanResult> feasible, int rejectedCount) {
         RouteCost cost = best.getCost();
         StringBuilder reason = new StringBuilder(String.format(Locale.forLanguageTag("pl"),
@@ -168,6 +169,7 @@ public class RoutePlanningService {
         return reason.toString();
     }
 
+    // Wyznacza trasę przez postoje ładowania
     private RouteResponseDto.Route routeThroughStops(List<ChargingStopPlanner.PlannedStop> stops,
                                                      double startLon, double startLat, double endLon, double endLat) {
         List<double[]> points = new ArrayList<>();
@@ -177,6 +179,7 @@ public class RoutePlanningService {
         return routeService.getRouteThroughPoints(points);
     }
 
+    // Zamienia postój na dane dla frontendu
     private ChargingStop toChargingStop(ChargingStopPlanner.PlannedStop stop) {
         ChargingStation station = stop.station();
         return new ChargingStop(station.getName(), station.getLocation().getY(), station.getLocation().getX(),
@@ -184,7 +187,7 @@ public class RoutePlanningService {
                 stop.arrivalSocPercent(), stop.targetSocPercent(), stop.pricePerKWh(), stop.costPln());
     }
 
-    // Trasa jest przerzedzana, bo do znalezienia stacji w korytarzu nie potrzeba wszystkich punktów
+    // Zamienia trasę na tekst WKT, co n-ty punkt
     private String toWkt(List<List<Double>> line) {
         int step = Math.max(1, line.size() / MAX_ROUTE_POINTS_IN_QUERY);
         String points = IntStream.range(0, line.size())
@@ -194,41 +197,37 @@ public class RoutePlanningService {
         return "LINESTRING(" + points + ")";
     }
 
-    // powerKW to moc stacji, chargingPowerKW to moc faktycznego ładowania (ograniczona przez pojazd)
+    // Postój ładowania w wyniku planowania
     public record ChargingStop(String name, double latitude, double longitude, double powerKW, double chargingPowerKW,
                                double distanceFromStartKm, double chargeKWh, double chargingMinutes,
                                double arrivalSocPercent, double targetSocPercent, double pricePerKWh, double costPln) {
     }
 
-    /**
-     * Składniki kosztu trasy w złotych.
-     *
-     * @param depotKWh        energia do uzupełnienia w bazie po powrocie
-     * @param publicKWh       energia pobrana na stacjach po drodze
-     * @param timeCostPln     czas kierowcy (jazda + ładowanie)
-     * @param finalSocPercent poziom baterii po powrocie do bazy
-     */
+    // Składniki kosztu trasy [zł]
     public record RouteCost(double depotKWh, double depotEnergyCostPln, double publicKWh, double publicChargingCostPln,
                             double timeCostPln, double finalSocPercent, double lowSocPenaltyPln, double totalPln) {
     }
 
-    // Pojazd rozważony przy automatycznym wyborze (do tabeli porównania w panelu menedżera)
+    // Pojazd w porównaniu kandydatów
     public record VehicleOption(Long vehicleId, String registrationNumber, String model, boolean feasible,
                                 Double totalCostPln, Double totalDurationMinutes, Integer chargingStops,
                                 Double finalSocPercent, String note) {
 
+        // Tworzy wpis porównania z wyniku planowania
         static VehicleOption from(RoutePlanResult result) {
             return new VehicleOption(result.getAssignedVehicleId(), result.getVehicleRegistrationNumber(), result.getVehicleModel(),
                     true, result.getCost().totalPln(), result.getTotalDurationMinutes(), result.getChargingStops().size(),
                     result.getCost().finalSocPercent(), null);
         }
 
+        // Tworzy wpis dla pojazdu, który nie przejedzie trasy
         static VehicleOption rejected(Vehicle vehicle, String note) {
             return new VehicleOption(vehicle.getId(), vehicle.getRegistrationNumber(), vehicle.getModel(),
                     false, null, null, null, null, note);
         }
     }
 
+    // Wynik planowania trasy
     @lombok.Getter @lombok.Setter
     public static class RoutePlanResult {
         private Long assignedVehicleId;
@@ -246,19 +245,21 @@ public class RoutePlanningService {
         private double temperatureC;
         private double consumptionKWhPerKm;
         private RouteCost cost;
-        // Wypełniane tylko przy automatycznym wyborze pojazdu
+        // Uzupełniane przy automatycznym wyborze pojazdu
         private String selectionReason;
         private List<VehicleOption> alternatives;
 
+        // Zwraca energię potrzebną na trasę do celu
         public double getEnergyRequiredKWh() {
             return totalDistanceKm * consumptionKWhPerKm;
         }
 
-        // Nazwy pól, których oczekuje frontend
+        // Zwraca dystans trasy
         public double getDistanceKm() {
             return totalDistanceKm;
         }
 
+        // Zwraca zasięg pojazdu
         public double getVehicleRangeKm() {
             return currentRangeKm;
         }

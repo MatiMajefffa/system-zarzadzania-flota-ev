@@ -1,6 +1,7 @@
 import { Alert, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { formatChargingStop, formatMinutes, formatPln } from './routeFormat';
 
+// Szczegóły zaplanowanej trasy: czas, koszt, postoje i porównanie pojazdów
 export default function RoutePlanDetails({ route }) {
     const stops = route.chargingStops ?? [];
     const cost = route.cost;
@@ -18,6 +19,7 @@ export default function RoutePlanDetails({ route }) {
             <Typography variant="body2"><b>Temperatura:</b> {route.temperatureC?.toFixed(1)}°C</Typography>
             <Typography variant="body2"><b>Zużycie:</b> {route.consumptionKWhPerKm?.toFixed(2)} kWh/km</Typography>
             <Typography variant="body2"><b>Energia:</b> {route.energyRequiredKWh?.toFixed(1)} kWh</Typography>
+            {/* Koszt trasy */}
             {cost && (
                 <Typography variant="body2">
                     <b>Koszt trasy (tam i z powrotem):</b> {formatPln(cost.totalPln)}
@@ -29,12 +31,14 @@ export default function RoutePlanDetails({ route }) {
                 </Typography>
             )}
             <Typography variant="body2"><b>Postoje ładowania:</b> {stops.length || 'brak, wystarczy baterii na powrót'}</Typography>
+            {/* Postoje ładowania */}
             {stops.map((stop, index) => (
                 <Typography key={`${stop.name}-${index}`} variant="body2">
                     {index + 1}. {stop.name}: {formatChargingStop(stop)}
                 </Typography>
             ))}
 
+            {/* Tabela porównanych pojazdów */}
             {alternatives.length > 1 && (
                 <>
                     <Typography variant="body2" sx={{ mt: 1 }}><b>Porównane pojazdy:</b></Typography>

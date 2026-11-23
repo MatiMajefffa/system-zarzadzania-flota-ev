@@ -15,7 +15,7 @@ import WarningIcon from '@mui/icons-material/Warning';
 import PlaceIcon from '@mui/icons-material/Place';
 
 import { useMap } from 'react-leaflet';
-// Import podkomponentów
+// Widoki panelu
 import DriverView from '../components/dashboard/DriverView';
 import MapView from '../components/dashboard/MapView';
 import VehiclesView from '../components/dashboard/VehiclesView';
@@ -25,6 +25,7 @@ import NotificationsView from '../components/dashboard/NotificationsView';
 import DriverReportsView from '../components/dashboard/DriverReportsView';
 import FleetPositionsView from '../components/dashboard/FleetPositionsView';
 
+// Ustawia domyślne ikony znaczników Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
     iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
@@ -32,6 +33,7 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
+// Ikona pojazdu
 const carIcon = new L.DivIcon({
     html: '<div style="font-size: 30px; line-height: 30px; text-align: center;">🚘</div>',
     className: 'custom-car-icon',
@@ -39,6 +41,7 @@ const carIcon = new L.DivIcon({
     iconAnchor: [15, 15]
 });
 
+// Ikona bazy
 const baseIcon = new L.DivIcon({
     html: '<div style="font-size: 24px; line-height: 24px; text-align: center; background: white; border-radius: 50%; border: 2px solid #1976d2; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">🏢</div>',
     className: 'custom-base-icon',
@@ -46,8 +49,10 @@ const baseIcon = new L.DivIcon({
     iconAnchor: [16, 16]
 });
 
+// Szerokość menu bocznego
 const drawerWidth = 240;
 
+// Przesuwa mapę do wskazanego punktu
 function MapController({ center }) {
     const map = useMap();
     useEffect(() => {
@@ -58,6 +63,7 @@ function MapController({ center }) {
     return null;
 }
 
+// Dopasowuje widok mapy do trasy
 function RouteBoundsController({ waypoints }) {
     const map = useMap();
     useEffect(() => {
@@ -76,6 +82,7 @@ function RouteBoundsController({ waypoints }) {
     return null;
 }
 
+// Odczytuje rolę z tokenu JWT
 const getRoleFromToken = (token) => {
     if (!token) return 'DRIVER';
     try {
@@ -90,11 +97,13 @@ const getRoleFromToken = (token) => {
     }
 };
 
+// Puste dane formularza pojazdu
 const EMPTY_VEHICLE_FORM = {
     registrationNumber: '', model: '', vehicleType: '', batteryCapacityKWh: '',
     stateOfCharge: '', totalMileage: '', status: 'DOSTEPNY', currentBase: ''
 };
 
+// Tworzy link do nawigacji Google Maps
 const buildGoogleMapsUrl =(origin, destination, stops = []) => {
     const toParam = (point) => `${point.lat},${point.lng}`;
     const params = new URLSearchParams({
@@ -103,12 +112,13 @@ const buildGoogleMapsUrl =(origin, destination, stops = []) => {
         travelmode: 'driving',
         dir_action: 'navigate'
     });
-    // Bez punktu startowego Google Maps prowadzi z aktualnej lokalizacji urządzenia
+    // Dodaje start trasy, jeśli jest znany
     if (origin) params.set('origin', toParam(origin));
     if (stops.length > 0) params.set('waypoints', stops.map(toParam).join('|'));
     return `https://www.google.com/maps/dir/?${params}`;
 };
 
+// Pobiera położenie urządzenia
 const requestLocation = (enableHighAccuracy) => new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
         resolve(null);
@@ -121,12 +131,14 @@ const requestLocation = (enableHighAccuracy) => new Promise((resolve) => {
     );
 });
 
-// Komputery bez GPS często nie odpowiadają na tryb wysokiej dokładności, więc jest druga próba
+// Pobiera położenie, najpierw z wysoką dokładnością
 const getDriverLocation = async () => (await requestLocation(true)) ?? requestLocation(false);
 
+// Zwraca postoje ładowania jako punkty mapy
 const getRouteStops = ({ chargingStops }) =>
     chargingStops.map(stop => ({ lat: stop.latitude, lng: stop.longitude, name: stop.name }));
 
+// Panel główny menedżera i kierowcy
 export default function Dashboard() {
     const token = localStorage.getItem('token');
     const employeeId = localStorage.getItem('employeeId');
@@ -167,7 +179,7 @@ export default function Dashboard() {
     const [deleteCode, setDeleteCode] = useState('');
     const [activeRoutes, setActiveRoutes] = useState([]);
 
-    // Kierowca widzi tę samą trasę i symulowaną pozycję co menedżer
+    // Odświeża pozycję i przebieg trasy kierowcy co 5 s
     useEffect(() => {
         const routeId = routeResult?.assignedRouteId;
         const isTracked = tripStage === 'EN_ROUTE' || tripStage === 'RETURNING_TO_BASE';
@@ -191,10 +203,12 @@ export default function Dashboard() {
     }, [routeResult?.assignedRouteId, tripStage, userRole, token]);
 
     const unreadDriverNotifications = driverNotifications.filter(n => n.status === 'NIEODCZYTANY');
+    // Liczy nieprzeczytane powiadomienia
     const unreadCount = userRole === 'MANAGER'
         ? notifications.filter(n => !n.status || ['NIEODCZYTANY', 'NOWY'].includes(n.status.toUpperCase())).length
         : unreadDriverNotifications.length;
 
+    // Wylogowuje użytkownika
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('employeeId');
@@ -202,11 +216,13 @@ export default function Dashboard() {
         window.location.href = '/login';
     };
 
+    // Pokazuje komunikat na kilka sekund
     const showMessage = (text, type = 'info', timeout = 5000) => {
         setMessage({ text, type });
         if (timeout) setTimeout(() => setMessage({ text: '', type: 'info' }), timeout);
     };
 
+    // Pobiera stacje ładowania
     const fetchStations = async () => {
         try {
             const response = await fetch('/api/charging-stations', { headers: { Authorization: `Bearer ${token}` } });
@@ -214,6 +230,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera bazy
     const fetchBases = async () => {
         try {
             const response = await fetch('/api/bases', { headers: { Authorization: `Bearer ${token}` } });
@@ -221,6 +238,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera pojazdy
     const fetchVehicles = async () => {
         try {
             const response = await fetch('/api/vehicles', { headers: { Authorization: `Bearer ${token}` } });
@@ -228,6 +246,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera kierowców
     const fetchDrivers = async () => {
         try {
             const response = await fetch('/api/users/drivers', { headers: { Authorization: `Bearer ${token}` } });
@@ -235,6 +254,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera powiadomienia menedżera
     const fetchNotifications = async () => {
         try {
             const response = await fetch('/api/reports', { headers: { Authorization: `Bearer ${token}` } });
@@ -242,6 +262,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera aktywne zlecenia
     const fetchActiveRoutes = async () => {
         try {
             const response = await fetch('/api/routes/active', { headers: { Authorization: `Bearer ${token}` } });
@@ -249,6 +270,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera powiadomienia kierowcy
     const fetchDriverNotifications = async () => {
         try {
             const response = await fetch('/api/driver-notifications', { headers: { Authorization: `Bearer ${token}` } });
@@ -256,18 +278,20 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera ostatnią trasę kierowcy
     const fetchLastRoute = async () => {
         try {
             const response = await fetch(`/api/routes/last?employeeId=${employeeId}`, { headers: { Authorization: `Bearer ${token}` } });
             if (response.ok) {
                 const route = await response.json();
                 setLastRoute(route);
-                // Etap podróży jest tylko w pamięci, więc po odświeżeniu strony odtwarzamy go z bazy
+                // Odtwarza etap trwającej trasy
                 if (route.status === 'W_TRAKCIE') loadAssignedRoute(route, route.arrivedAt ? 'RETURNING_TO_BASE' : 'EN_ROUTE');
             }
         } catch (err) { console.error(err); }
     };
 
+    // Pobiera historię tras kierowcy
     const fetchRouteHistory = async () => {
         try {
             const response = await fetch('/api/routes/history', { headers: { Authorization: `Bearer ${token}` } });
@@ -275,6 +299,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
+    // Wczytuje zleconą trasę i jej punkty na mapę
     const loadAssignedRoute = (route, stage) => {
         const hasCoordinates = route.startLat != null && route.endLat != null;
         const start = { lat: route.startLat, lng: route.startLng, name: route.startAddress };
@@ -295,27 +320,30 @@ export default function Dashboard() {
         setTripStage(stage);
     };
 
+    // Rozpoczyna przypisaną trasę
     const handleStartAssignedRoute = (route) => {
         loadAssignedRoute(route, 'PICKUP');
         showMessage('Odbierz pojazd z bazy i dodaj zdjęcie, aby rozpocząć trasę.', 'info');
     };
 
+    // Otwiera nawigację Google Maps
     const handleOpenNavigation = async () => {
         const { start, end, stops } = routeWaypoints;
         if (!start || !end) return;
 
         const origin = await getDriverLocation();
         const url = tripStage === 'RETURNING_TO_BASE' ? buildGoogleMapsUrl(origin, start) : buildGoogleMapsUrl(origin, end, stops);
-        // Przeglądarka może zablokować nową kartę; stan trasy jest w bazie, więc po powrocie etap się odtworzy
+        // Otwiera nawigację w nowej karcie albo w bieżącej
         const navigationTab = window.open(url, '_blank');
         if (!navigationTab) window.location.href = url;
     };
 
+    // Zapisuje zdjęcie i przechodzi do kolejnego etapu podróży
     const handlePhotoUpload = async (e, type) => {
         const file = e.target.files[0];
         let startLocation = null;
 
-        // Zdjęcie przy odbiorze rozpoczyna zleconą trasę z miejsca, w którym jest kierowca
+        // Przy odbiorze rozpoczyna trasę z położenia kierowcy
         if (type === 'pickup') {
             try {
                 startLocation = await getDriverLocation();
@@ -355,6 +383,7 @@ export default function Dashboard() {
         }
     };
 
+    // Wysyła alarm SOS
     const handleSOS = async () => {
         setLoading(true);
         try {
@@ -370,6 +399,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd wysyłania alarmu SOS.', 'error'); } finally { setLoading(false); }
     };
 
+    // Zgłasza dojazd do celu
     const handleFinishRoute = async () => {
         try {
             const response = await fetch(`/api/routes/${routeResult.assignedRouteId}/arrive`, {
@@ -386,6 +416,7 @@ export default function Dashboard() {
         }
     };
 
+    // Zgłasza zwrot pojazdu do bazy
     const handleReturnVehicle = async () => {
         if (!photos.dropoff) return showMessage('Musisz załączyć zdjęcie po zwrocie pojazdu!', 'warning');
         setLoading(true);
@@ -408,6 +439,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd zwrotu pojazdu.', 'error'); } finally { setLoading(false); }
     };
 
+    // Zapisuje typ i status pojazdu
     const handleUpdateVehicleSettings = async (vehicleId, settings) => {
         try {
             const response = await fetch(`/api/vehicles/${vehicleId}/settings`, {
@@ -424,6 +456,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
+    // Uruchamia ładowanie pojazdu w bazie
     const handleStartCharging = async (vehicleId) => {
         try {
             const response = await fetch(`/api/vehicles/${vehicleId}/charge`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
@@ -442,6 +475,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
+    // Blokuje lub odblokowuje pojazd
     const handleToggleBlockVehicle = async (vehicleId) => {
         try {
             await fetch(`/api/vehicles/${vehicleId}/block`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
@@ -451,7 +485,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
-    // Zleca ostatnio wyznaczoną trasę; zwraca treść błędu albo null
+    // Zleca wyznaczoną trasę kierowcy
     const handleAssignRouteToDriver = async (driverId) => {
         try {
             const response = await fetch('/api/routes/assign-to-driver', {
@@ -486,6 +520,7 @@ export default function Dashboard() {
         }
     };
 
+    // Pobiera stacje z EIPA
     const handleSync = async () => {
         setLoading(true); showMessage('Pobieranie stacji z EIPA...', 'info');
         try {
@@ -501,6 +536,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd synchronizacji', 'error'); } finally { setLoading(false); }
     };
 
+    // Szuka stacji w promieniu od adresu
     const handleSearchByAddress = async () => {
         if (!searchAddress.trim()) return;
         setLoading(true);
@@ -516,6 +552,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd', 'error'); } finally { setLoading(false); }
     };
 
+    // Dodaje pojazd
     const handleAddVehicle = async (e) => {
         e.preventDefault();
         if (!newVehicle.vehicleType || !newVehicle.currentBase) return showMessage('Wybierz typ pojazdu i bazę.', 'warning');
@@ -548,6 +585,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
+    // Usuwa pojazd po podaniu kodu
     const handleDeleteVehicle = async (id) => {
         if (deleteCode !== '6969') return showMessage('Nieprawidłowy kod usuwania!', 'error');
         if (!window.confirm("Czy na pewno chcesz usunąć pojazd?")) return;
@@ -566,8 +604,8 @@ export default function Dashboard() {
         } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
+    // Wyznacza trasę z bazy do celu i dobiera pojazd
     const handlePlanRouteFromBaseAndCargo = async (formData) => {
-        // formData zawiera: { startBase, cargoType, destination }
         if (!formData.startBase || !formData.cargoType || !formData.destination) {
             return showMessage('Wypełnij wszystkie pola formularza trasy.', 'warning');
         }
@@ -577,7 +615,7 @@ export default function Dashboard() {
         setRouteWaypoints({ start: null, end: null, stops: [] });
 
         try {
-            // 1. Geokodowanie miejsca docelowego
+            // Wyszukuje współrzędne celu
             const endRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(formData.destination + ', Polska')}&limit=1`);
             const endData = await endRes.json();
 
@@ -589,7 +627,7 @@ export default function Dashboard() {
             const endLat = parseFloat(endData[0].lat);
             const endLon = parseFloat(endData[0].lon);
 
-            // 2. Pobranie współrzędnych wybranej bazy startowej
+            // Pobiera współrzędne bazy
             const selectedBaseObj = bases.find(b => (b.name || b) === formData.startBase);
             let startLat = 50.2649, startLon = 19.0238; // Domyślnie Katowice
 
@@ -605,7 +643,7 @@ export default function Dashboard() {
                 }
             }
 
-            // 3. Wywołanie endpointu backendowego z uwzględnieniem bazy oraz typu pojazdu (cargoType)
+            // Planuje trasę i dobiera pojazd
             const url = `/api/routes/plan-auto?startLon=${startLon}&startLat=${startLat}&endLon=${endLon}&endLat=${endLat}&baseName=${encodeURIComponent(formData.startBase)}&vehicleType=${formData.cargoType}`;
 
             const response = await fetch(url, {
@@ -623,7 +661,7 @@ export default function Dashboard() {
                     stops
                 });
 
-                // Pobranie geometrii trasy z OSRM
+                // Pobiera przebieg trasy z OSRM
                 try {
                     const osrmCoords = [`${startLon},${startLat}`, ...stops.map(s => `${s.lng},${s.lat}`), `${endLon},${endLat}`].join(';');
                     const osrmRes = await fetch(`https://router.project-osrm.org/route/v1/driving/${osrmCoords}?overview=full&geometries=geojson`);
@@ -645,11 +683,8 @@ export default function Dashboard() {
         }
     };
 
-    // Dane startowe panelu; App.jsx pokazuje Dashboard tylko zalogowanym, więc token tu zawsze jest.
-    // Funkcje pobierające są tworzone przy każdym renderze, a efekt ma działać tylko po zmianie użytkownika,
-    // dlatego nie ma ich w zależnościach.
+    // Pobiera dane startowe panelu
     useEffect(() => {
-        // Funkcje fetch* ustawiają stan dopiero po odpowiedzi serwera (po await), nie synchronicznie
         // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchStations();
         fetchVehicles();
@@ -666,7 +701,7 @@ export default function Dashboard() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, userRole]);
 
-    // Menedżer widzi postępy kierowców, a kierowca nowe zlecenia i wiadomości bez odświeżania strony
+    // Odświeża dane panelu co 15 s
     useEffect(() => {
         const refresh = () => {
             if (userRole === 'MANAGER') {
@@ -675,18 +710,18 @@ export default function Dashboard() {
                 fetchVehicles();
             } else {
                 fetchDriverNotifications();
-                // W trakcie podróży etap jest prowadzony lokalnie i nie może zostać nadpisany
+                // Nie nadpisuje trwającej podróży
                 if (tripStage === 'IDLE') fetchLastRoute();
             }
         };
         const intervalId = setInterval(refresh, 15000);
         return () => clearInterval(intervalId);
-        // Jak wyżej: odświeżanie ustawiane od nowa tylko po zmianie użytkownika lub etapu podróży
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, userRole, tripStage]);
 
     return (
         <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f4f6f9' }}>
+            {/* Górny pasek */}
             <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: '#1e293b' }}>
                 <Toolbar>
                     <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>System Zarządzania Flotą EV</Typography>
@@ -707,6 +742,7 @@ export default function Dashboard() {
                 </Toolbar>
             </AppBar>
 
+            {/* Menu boczne */}
             <Drawer variant="permanent" sx={{ width: drawerWidth, flexShrink: 0, [`& .MuiDrawer-paper`]: { width: drawerWidth, boxSizing: 'border-box' } }}>
                 <Toolbar />
                 <Box sx={{ p: 2, backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
@@ -777,8 +813,10 @@ export default function Dashboard() {
                 </Box>
             </Drawer>
 
+            {/* Zawartość wybranej zakładki */}
             <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: 3, display: 'flex', flexDirection: 'column' }}>
                 <Toolbar />
+                {/* Zakładki kierowcy */}
 
                 {userRole === 'DRIVER' && (
                     <>
@@ -818,6 +856,7 @@ export default function Dashboard() {
                     </>
                 )}
 
+                {/* Zakładki menedżera */}
                 {userRole === 'MANAGER' && (
                     <>
                         {activeTab === 'mapa' && (

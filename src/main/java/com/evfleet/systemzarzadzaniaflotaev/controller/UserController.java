@@ -19,11 +19,10 @@ public class UserController {
 
     private final UserRepository userRepository;
 
-    // Pobieranie wszystkich użytkowników z rolą DRIVER dla panelu menedżera
+    // Zwraca listę kierowców
     @GetMapping("/drivers")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<User>> getAllDrivers() {
-        // Pobiera użytkowników, których rola to DRIVER
         List<User> drivers = userRepository.findByRole(Role.DRIVER);
         return ResponseEntity.ok(drivers);
     }

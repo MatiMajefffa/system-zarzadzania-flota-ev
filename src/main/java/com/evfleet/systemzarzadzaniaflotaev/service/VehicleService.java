@@ -32,14 +32,14 @@ public class VehicleService {
     private final UserRepository userRepository;
     private final BaseChargingService baseChargingService;
 
-    // Pobranie wszystkich pojazdów jako DTO
+    // Zwraca wszystkie pojazdy
     public List<VehicleDto> getAllVehicles() {
         return vehicleRepository.findAll().stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
-    // Zapisanie nowego pojazdu na podstawie DTO
+    // Zapisuje pojazd, jeśli numer rejestracyjny jest wolny
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         if (vehicleDto.getId() == null && vehicleRepository.existsByRegistrationNumber(vehicleDto.getRegistrationNumber())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Pojazd o takim numerze rejestracyjnym już istnieje.");
@@ -50,19 +50,18 @@ public class VehicleService {
         return convertToDto(savedVehicle);
     }
 
-    // Usunięcie pojazdu
+    // Usuwa pojazd
     public void deleteVehicle(Long id) {
         vehicleRepository.deleteById(id);
     }
 
-    // === NOWE METODY DLA CYKLU ŻYCIA TRASY ===
 
-    // Zmienia status zablokowania pojazdu (Menedżer)
+    // Blokuje lub odblokowuje pojazd
     public VehicleDto toggleBlockVehicle(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Nie znaleziono pojazdu o ID: " + id));
 
-        // Zabezpieczenie przed nullem, jeśli w bazie było puste pole
+        // Odwraca blokadę, puste pole traktuje jako brak blokady
         boolean currentBlockStatus = vehicle.getIsBlocked() != null ? vehicle.getIsBlocked() : false;
         vehicle.setIsBlocked(!currentBlockStatus);
 
@@ -70,7 +69,7 @@ public class VehicleService {
         return convertToDto(updatedVehicle);
     }
 
-    // Historia i bieżące informacje o pojeździe (Menedżer)
+    // Zwraca szczegóły pojazdu, jego trasy i zgłoszenia
     @Transactional(readOnly = true)
     public VehicleDetailsDto getVehicleDetails(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
@@ -94,6 +93,7 @@ public class VehicleService {
                 reports);
     }
 
+    // Zwraca podsumowanie ostatniej trasy pojazdu o danych statusach
     private VehicleDetailsDto.RouteSummary findRouteSummary(Long vehicleId, List<String> statuses) {
         return routeRepository.findTopByVehicleIdAndStatusInOrderByIdDesc(vehicleId, statuses)
                 .map(route -> new VehicleDetailsDto.RouteSummary(route.getStartAddress(), route.getEndAddress(), getDriverName(route.getEmployeeId()),
@@ -102,6 +102,7 @@ public class VehicleService {
                 .orElse(null);
     }
 
+    // Zwraca imię i nazwisko kierowcy
     private String getDriverName(String employeeId) {
         try {
             return userRepository.findById(Long.valueOf(employeeId))
@@ -112,7 +113,7 @@ public class VehicleService {
         }
     }
 
-    // Zmiana typu i statusu przez menedżera; statusy W_TRASIE i LADOWANIE ustawia wyłącznie system
+    // Zmienia typ i status pojazdu, który nie jest w użyciu
     @Transactional
     public VehicleDto updateVehicleSettings(Long id, VehicleType vehicleType, VehicleStatus status) {
         if (vehicleType == null || (status != VehicleStatus.DOSTEPNY && status != VehicleStatus.SERWIS)) {
@@ -133,14 +134,14 @@ public class VehicleService {
         return convertToDto(vehicleRepository.save(vehicle));
     }
 
-    // Ręczne uruchomienie ładowania w bazie (Menedżer); bez wolnej ładowarki pojazd trafia do kolejki
+    // Uruchamia ładowanie w bazie albo dodaje pojazd do kolejki
     @Transactional
     public VehicleDto startCharging(Long id) {
         return convertToDto(baseChargingService.startManualCharging(id));
     }
 
-    // --- Metody pomocnicze do mapowania ---
 
+    // Zamienia pojazd na DTO
     private VehicleDto convertToDto(Vehicle vehicle) {
         VehicleDto dto = new VehicleDto();
         dto.setId(vehicle.getId());
@@ -150,7 +151,6 @@ public class VehicleService {
         dto.setStateOfCharge(vehicle.getStateOfCharge());
         dto.setStatus(vehicle.getStatus());
 
-        // Mapowanie nowych pól
         dto.setIsBlocked(vehicle.getIsBlocked());
         dto.setTotalMileage(vehicle.getTotalMileage());
         dto.setCurrentBase(vehicle.getCurrentBase());
@@ -160,6 +160,7 @@ public class VehicleService {
         return dto;
     }
 
+    // Zamienia DTO na pojazd
     private Vehicle convertToEntity(VehicleDto dto) {
         Vehicle vehicle = new Vehicle();
         vehicle.setId(dto.getId());
@@ -169,7 +170,6 @@ public class VehicleService {
         vehicle.setStateOfCharge(dto.getStateOfCharge());
         vehicle.setStatus(dto.getStatus());
 
-        // Mapowanie nowych pól
         vehicle.setIsBlocked(dto.getIsBlocked());
         vehicle.setTotalMileage(dto.getTotalMileage());
         vehicle.setCurrentBase(dto.getCurrentBase());

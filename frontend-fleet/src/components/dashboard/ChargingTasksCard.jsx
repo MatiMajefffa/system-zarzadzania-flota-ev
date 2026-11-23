@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Paper, Typography } from '@mui/material';
 import EvStationIcon from '@mui/icons-material/EvStation';
 
+// Zwraca nagłówek z tokenem
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-// Zadania kierowcy: podstawić auto z kolejki pod ładowarkę w bazie i potwierdzić podłączenie
+// Karta zadań podłączenia pojazdu do ładowarki dla kierowcy
 export default function ChargingTasksCard() {
     const [tasks, setTasks] = useState([]);
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
 
+    // Pobiera zadania kierowcy
     const loadTasks = useCallback(async () => {
         try {
             const response = await fetch('/api/base-charging/tasks/mine', { headers: authHeaders() });
@@ -19,6 +21,7 @@ export default function ChargingTasksCard() {
         }
     }, []);
 
+    // Odświeża zadania co 10 s
     useEffect(() => {
         let active = true;
         const update = () => loadTasks().then((data) => { if (active && data) setTasks(data); });
@@ -27,6 +30,7 @@ export default function ChargingTasksCard() {
         return () => { active = false; clearInterval(intervalId); };
     }, [loadTasks]);
 
+    // Potwierdza podłączenie pojazdu
     const handleComplete = async (task) => {
         try {
             const response = await fetch(`/api/base-charging/tasks/${task.id}/complete`, { method: 'POST', headers: authHeaders() });
@@ -42,6 +46,7 @@ export default function ChargingTasksCard() {
         if (data) setTasks(data);
     };
 
+    // Ukrywa kartę, gdy nie ma zadań
     if (tasks.length === 0 && !feedback.text) {
         return null;
     }

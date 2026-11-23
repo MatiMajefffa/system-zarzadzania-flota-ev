@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+// Symuluje zużycie i ładowanie baterii pojazdów
 @Service
 @RequiredArgsConstructor
 public class BatterySimulationService {
@@ -22,17 +23,17 @@ public class BatterySimulationService {
     public static final double DEFAULT_CHARGER_POWER_KW = 22.0;
     public static final double CHARGING_EFFICIENCY = 0.9;
     public static final int AUTO_CHARGE_THRESHOLD_PERCENT = 80;
-    // Energia, której plan trasy nie pozwala zużyć w żadnym punkcie przejazdu
+    // Rezerwa baterii w planie trasy [%]
     public static final int RESERVE_PERCENT = 10;
 
     private final VehicleRepository vehicleRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    // Ile razy symulacja ładowania biegnie szybciej niż w rzeczywistości (60 = 1 godzina w 1 minutę)
+    // Przyspieszenie symulacji ładowania w bazie
     @Value("${application.simulation.charging-speed}")
     private double chargingSpeed;
 
-    // Średnie zużycie w kWh/km dla typu pojazdu
+    // Zwraca średnie zużycie energii dla typu pojazdu
     public double getBaseConsumption(VehicleType type) {
         if (type == null) {
             return 0.18;
@@ -44,7 +45,7 @@ public class BatterySimulationService {
         };
     }
 
-    // Mnożnik zużycia: ogrzewanie przy chłodzie, klimatyzacja przy upale, 10-30°C to warunki normalne
+    // Zwraca mnożnik zużycia zależny od temperatury
     public double getTemperatureFactor(double temperatureC) {
         if (temperatureC < -15) return 1.60;
         if (temperatureC < -5) return 1.45;
@@ -55,7 +56,7 @@ public class BatterySimulationService {
         return 1.20;
     }
 
-    // Zużycie konkretnego pojazdu, a gdy go nie podano, średnie dla jego typu
+    // Zwraca zużycie pojazdu albo średnie dla jego typu
     public double getBaseConsumption(Vehicle vehicle) {
         if (vehicle.getConsumptionKWhPerKm() != null && vehicle.getConsumptionKWhPerKm() > 0) {
             return vehicle.getConsumptionKWhPerKm();
@@ -63,21 +64,19 @@ public class BatterySimulationService {
         return getBaseConsumption(vehicle.getVehicleType());
     }
 
+    // Zwraca zużycie pojazdu w danej temperaturze
     public double getConsumption(Vehicle vehicle, double temperatureC) {
         return getBaseConsumption(vehicle) * getTemperatureFactor(temperatureC);
     }
 
-    /**
-     * Mnożnik zużycia od prędkości: w mieście trochę mniej (częsta rekuperacja), do 90 km/h zużycie
-     * nominalne, powyżej rośnie przez opór powietrza (ok. +27% przy 120 km/h, +45% przy 140 km/h).
-     */
+    // Zwraca mnożnik zużycia zależny od prędkości
     public static double getSpeedFactor(double speedKmh) {
         if (speedKmh <= 50) return 0.92;
         if (speedKmh <= 90) return 0.92 + (speedKmh - 50) / 40 * 0.08;
         return Math.min(1.6, 1.0 + (speedKmh - 90) * 0.009);
     }
 
-    // Średni mnożnik dla trasy z OSRM, ważony dystansem fragmentów (każdy fragment ma własną prędkość)
+    // Zwraca średni mnożnik prędkości dla trasy z OSRM
     public static double getRouteSpeedFactor(RouteResponseDto.Route route) {
         double weighted = 0;
         double totalKm = 0;
@@ -102,16 +101,17 @@ public class BatterySimulationService {
         if (totalKm > 0) {
             return weighted / totalKm;
         }
-        // Bez szczegółów: średnia prędkość całej trasy
+        // Liczy mnożnik ze średniej prędkości trasy
         return route.getDuration() != null && route.getDuration() > 0
                 ? getSpeedFactor(route.getDistance() / 1000.0 / (route.getDuration() / 3600.0))
                 : 1.0;
     }
 
-    // Uproszczona krzywa ładowania: do 80% pełna moc, powyżej połowa mocy
+    // Parametry krzywej ładowania
     public static final double CHARGING_TAPER_SOC_PERCENT = 80;
     public static final double TAPER_POWER_FACTOR = 0.5;
 
+    // Zwraca czas ładowania z uwzględnieniem krzywej ładowania
     public static double chargingMinutes(double fromKWh, double toKWh, double capacityKWh, double powerKW) {
         double taperKWh = capacityKWh * CHARGING_TAPER_SOC_PERCENT / 100;
         double fastKWh = Math.max(0, Math.min(toKWh, taperKWh) - fromKWh);
@@ -121,7 +121,7 @@ public class BatterySimulationService {
         return hours * 60;
     }
 
-    // Maksymalna moc ładowania DC pojazdu; typowe wartości dla typu, gdy pojazd nie ma jej podanej
+    // Zwraca maksymalną moc ładowania pojazdu
     public static double getMaxChargingPowerKW(Vehicle vehicle) {
         if (vehicle.getMaxChargingPowerKW() != null && vehicle.getMaxChargingPowerKW() > 0) {
             return vehicle.getMaxChargingPowerKW();
@@ -136,13 +136,13 @@ public class BatterySimulationService {
         };
     }
 
-    // Ładowanie idzie z mocą słabszego z dwóch: stacji albo pojazdu
+    // Zwraca moc ładowania: mniejszą z mocy stacji i pojazdu
     public static double getEffectiveChargingPowerKW(Double stationPowerKW, double vehicleMaxPowerKW) {
         double stationPower = stationPowerKW != null && stationPowerKW > 0 ? stationPowerKW : DEFAULT_CHARGER_POWER_KW;
         return Math.min(stationPower, vehicleMaxPowerKW);
     }
 
-    // Rozlicza przejechany odcinek: energia zużyta, energia z postojów ładowania i przebieg
+    // Rozlicza przejazd: baterię i przebieg
     public void applyDrive(Vehicle vehicle, Double distanceKm, double temperatureC, double chargedKWh) {
         if (distanceKm == null) {
             return;
@@ -156,7 +156,7 @@ public class BatterySimulationService {
         vehicle.setTotalMileage(mileage + distanceKm);
     }
 
-    // Rozlicza odcinek z osi czasu symulacji trasy: poziom baterii wynika z niej wprost
+    // Ustawia baterię i przebieg według osi czasu symulacji
     public void applySimulatedDrive(Vehicle vehicle, double energyKWh, double distanceKm) {
         double percent = energyKWh / vehicle.getBatteryCapacityKWh() * 100;
         vehicle.setStateOfCharge((int) Math.round(Math.clamp(percent, 0.0, 100.0)));
@@ -164,11 +164,11 @@ public class BatterySimulationService {
         vehicle.setTotalMileage(mileage + distanceKm);
     }
 
-    // Pojazd podłączony do ładowarki w bazie skończył się ładować i zwolnił stanowisko
+    // Zdarzenie zakończenia ładowania w bazie
     public record ChargingFinishedEvent(Long vehicleId, String registrationNumber, String baseName) {
     }
 
-    // Rozpoczyna ładowanie w bazie do 100%; czas zależy od brakującej energii i mocy ładowarki bazy
+    // Rozpoczyna ładowanie w bazie do 100%
     public void startCharging(Vehicle vehicle, double chargerPowerKW) {
         double missingKWh = (100 - vehicle.getStateOfCharge()) / 100.0 * vehicle.getBatteryCapacityKWh();
         double realSeconds = missingKWh / (chargerPowerKW * CHARGING_EFFICIENCY) * 3600;
@@ -181,13 +181,14 @@ public class BatterySimulationService {
         vehicle.setChargingEndsAt(now.plus(Duration.ofMillis((long) (realSeconds / chargingSpeed * 1000))));
     }
 
+    // Co 5 s aktualizuje baterię ładowanych pojazdów i kończy ładowanie
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void updateChargingVehicles() {
         LocalDateTime now = LocalDateTime.now();
         for (Vehicle vehicle : vehicleRepository.findByStatus(VehicleStatus.LADOWANIE)) {
             if (vehicle.getChargingEndsAt() == null) {
-                continue; // Status ustawiony ręcznie w formularzu, bez symulowanego ładowania
+                continue; // Pomija ładowanie bez czasu zakończenia
             }
 
             if (now.isBefore(vehicle.getChargingEndsAt())) {
@@ -201,7 +202,7 @@ public class BatterySimulationService {
                 vehicle.setChargingStartSoc(null);
                 vehicle.setChargingStartedAt(null);
                 vehicle.setChargingEndsAt(null);
-                // Stanowisko jest wolne: kolejka w bazie może dostać kolejne auto
+                // Informuje o zwolnieniu ładowarki
                 eventPublisher.publishEvent(new ChargingFinishedEvent(vehicle.getId(), vehicle.getRegistrationNumber(), vehicle.getCurrentBase()));
             }
         }

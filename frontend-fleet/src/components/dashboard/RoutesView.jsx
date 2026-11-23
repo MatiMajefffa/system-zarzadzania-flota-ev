@@ -8,6 +8,7 @@ import RoutePlanDetails from './RoutePlanDetails';
 import { formatPln } from './routeFormat';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 
+// Planowanie trasy, zlecanie kierowcy, aktywne zlecenia i mapa
 export default function RoutesView({
                                        bases = [],
                                        drivers = [], // Lista kierowców przekazana z Dashboard
@@ -27,14 +28,16 @@ export default function RoutesView({
     const [selectedDriver, setSelectedDriver] = useState(''); // Wybrany kierowca
     const [localMessage, setLocalMessage] = useState({ text: '', type: 'info' });
     const [assigning, setAssigning] = useState(false);
-    // Znacznik jest częścią trasy w Dashboard, bo ten komponent jest odmontowywany przy zmianie zakładki
+    // Czy wyznaczona trasa została już zlecona
     const isRouteAssigned = Boolean(routeResult?.assigned);
 
+    // Zwraca imię i nazwisko kierowcy
     const getDriverLabel = (employeeId) => {
         const driver = drivers.find(d => String(d.id) === String(employeeId));
         return driver?.firstName ? `${driver.firstName} ${driver.lastName}` : `ID: ${employeeId}`;
     };
 
+    // Anuluje nierozpoczęte zlecenie
     const handleCancelRoute = async (routeId) => {
         try {
             const response = await fetch(`/api/routes/${routeId}/cancel`, {
@@ -53,37 +56,40 @@ export default function RoutesView({
         }
     };
 
-    // --- DIAGNOSTYKA W KONSOLI (F12) ---
+    // Wypisuje dane diagnostyczne w konsoli
     console.log("Wszyscy kierowcy w RoutesView:", drivers);
     console.log("Wybrana baza w select:", startBase);
     console.log("Dostępne bazy:", bases);
 
-    // Dokładne filtrowanie kierowców po baseId
+    // Zwraca kierowców z wybranej bazy
     const filteredDrivers = drivers.filter(drv => {
         if (!startBase) return false;
 
-        // Znajdujemy pełny obiekt wybranej bazy z tablicy bases po jej nazwie
+        // Wybrana baza
         const selectedBaseObj = bases.find(b => (b.name || b) === startBase);
         if (!selectedBaseObj) return false;
 
-        // Pobieramy ID wybranej bazy (z obiektu bazy lub jej indeksu + 1)
+        // ID wybranej bazy
         const selectedBaseId = selectedBaseObj.id || (bases.indexOf(selectedBaseObj) + 1);
 
         console.log(`Porównanie -> Kierowca ID: ${drv.id}, Jego baseId: ${drv.baseId} | Wybrane ID bazy: ${selectedBaseId}`);
 
-        // Porównujemy ID bazy kierowcy z ID wybranej bazy
+        // Porównuje bazę kierowcy z wybraną
         return Number(drv.baseId) === Number(selectedBaseId);
     });
 
-    // Kierowca z aktywnym zleceniem nie może dostać kolejnego (backend też to odrzuca)
+    // Kierowcy z aktywnym zleceniem
     const activeRouteByDriver = new Map(activeRoutes.map((route) => [String(route.employeeId), route]));
+    // Zwraca opis zajętości kierowcy
     const getBusyLabel = (driverId) => {
         const route = activeRouteByDriver.get(String(driverId));
         if (!route) return null;
         return route.startedAt ? 'w trasie' : 'ma przypisane zlecenie';
     };
     const allDriversBusy = filteredDrivers.length > 0 && filteredDrivers.every((drv) => getBusyLabel(drv.id));
+    // Czy wszyscy kierowcy z bazy są zajęci
 
+    // Wyznacza trasę z bazy do celu
     const handleSubmit = (e) => {
         e.preventDefault();
 
@@ -106,7 +112,7 @@ export default function RoutesView({
         }
     };
 
-    // Funkcja przypisująca wyznaczoną trasę do kierowcy
+    // Zleca wyznaczoną trasę wybranemu kierowcy
     const handleAssignRoute = async () => {
         if (!selectedDriver) {
             setLocalMessage({ text: 'Wybierz kierowcę, któremu chcesz zlecić trasę.', type: 'warning' });
@@ -135,7 +141,7 @@ export default function RoutesView({
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', pb: 4 }}>
 
-            {/* Górna sekcja: Formularz, wybór kierowcy i podsumowanie */}
+            {/* Formularz trasy i wybór kierowcy */}
             <Paper elevation={3} sx={{ p: 4, width: '100%', display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <Typography variant="h5" fontWeight="bold" color="primary">
                     🧭 Planowanie Trasy i Zlecanie Kierowcom
@@ -202,7 +208,7 @@ export default function RoutesView({
                         sx={{ minWidth: 220, flexGrow: 1 }}
                     />
 
-                    {/* Przefiltrowane pole wyboru kierowcy */}
+                    {/* Wybór kierowcy z bazy */}
                     <TextField
                         select
                         label={startBase ? "Przypisz kierowcę z bazy" : "Najpierw wybierz bazę"}
@@ -243,7 +249,7 @@ export default function RoutesView({
                     </Button>
                 </Box>
 
-                {/* Wyniki wyznaczonej trasy oraz opcja zatwierdzenia zlecenia */}
+                {/* Wynik planowania i zlecenie trasy */}
                 {routeResult && (
                     <Box sx={{ mt: 1, p: 2, backgroundColor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -269,6 +275,7 @@ export default function RoutesView({
                 )}
             </Paper>
 
+            {/* Aktywne zlecenia */}
             {activeRoutes.length > 0 && (
                 <Paper elevation={3} sx={{ p: 3, width: '100%' }}>
                     <Typography variant="h6" gutterBottom>Aktywne zlecenia</Typography>
@@ -307,7 +314,7 @@ export default function RoutesView({
                 </Paper>
             )}
 
-            {/* Dolna sekcja: Mapa */}
+            {/* Mapa trasy */}
             <Paper elevation={3} sx={{ width: '100%', height: '550px', borderRadius: 2, overflow: 'hidden', display: 'flex' }}>
                 <MapContainer center={[centerLat, centerLng]} zoom={7} style={{ height: '100%', width: '100%' }}>
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />

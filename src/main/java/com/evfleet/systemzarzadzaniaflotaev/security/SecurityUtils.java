@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SecurityUtils {
 
+    // Zwraca zalogowanego użytkownika
     public static User getCurrentUser() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof User) {
@@ -16,6 +17,7 @@ public class SecurityUtils {
         throw new UsernameNotFoundException("Brak zautoryzowanego użytkownika w kontekście.");
     }
 
+    // Zwraca ID zalogowanego użytkownika
     public static Long getCurrentUserId() {
         return getCurrentUser().getId();
     }

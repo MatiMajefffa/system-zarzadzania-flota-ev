@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.jsx'
 import 'leaflet/dist/leaflet.css'
 
+// Uruchamia aplikację React
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

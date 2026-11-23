@@ -30,7 +30,7 @@ public class ReportController {
     private final ReportRepository reportRepository;
     private final RouteEntityRepository routeRepository;
 
-    // Pobieranie wszystkich zgłoszeń posortowanych od najnowszego do najstarszego
+    // Zwraca wszystkie zgłoszenia od najnowszego
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<Report>> getAllReports() {
@@ -38,7 +38,7 @@ public class ReportController {
         return ResponseEntity.ok(reports);
     }
 
-    // Tworzenie nowego zgłoszenia / powiadomienia (np. z poziomu panelu kierowcy)
+    // Tworzy nowe zgłoszenie
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<?> createReport(@RequestBody Report report) {
@@ -55,7 +55,7 @@ public class ReportController {
                 return ResponseEntity.badRequest().body(INVALID_DESCRIPTION_MESSAGE);
             }
 
-            // Pola zgłoszenia kierowcy ustala serwer, a nie treść żądania
+            // Uzupełnia dane zgłoszenia kierowcy
             report.setId(null);
             report.setEmployeeId(employeeId);
             report.setVehicleRegistration(route.getVehicleRegistrationNumber());
@@ -68,7 +68,7 @@ public class ReportController {
         return ResponseEntity.ok(savedReport);
     }
 
-    // Historia zgłoszeń zalogowanego kierowcy, bez automatycznych informacji o postępie trasy
+    // Zwraca zgłoszenia zalogowanego kierowcy
     @GetMapping("/mine")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<List<Report>> getMyReports() {
@@ -77,7 +77,7 @@ public class ReportController {
                 .toList());
     }
 
-    // Po zmianie treści zgłoszenie wraca do menedżera jako nieodczytane
+    // Zmienia treść zgłoszenia kierowcy
     @PutMapping("/mine/{id}")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<?> updateMyReport(@PathVariable Long id, @RequestBody UpdateReportRequest request) {
@@ -94,6 +94,7 @@ public class ReportController {
         return ResponseEntity.ok(reportRepository.save(report));
     }
 
+    // Usuwa zgłoszenie kierowcy
     @DeleteMapping("/mine/{id}")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<Void> deleteMyReport(@PathVariable Long id) {
@@ -105,22 +106,24 @@ public class ReportController {
         return ResponseEntity.noContent().build();
     }
 
-    // Alarmów SOS i automatycznych informacji o trasie kierowca nie zmienia
+    // Zwraca zgłoszenie kierowcy, które można edytować
     private Report findEditableReport(Long id) {
         return reportRepository.findByIdAndEmployeeId(id, currentEmployeeId())
                 .filter(report -> !Report.TYPE_SOS.equals(report.getType()) && !Report.TYPE_ROUTE_STATUS.equals(report.getType()))
                 .orElse(null);
     }
 
+    // Zwraca ID zalogowanego użytkownika
     private String currentEmployeeId() {
         return String.valueOf(SecurityUtils.getCurrentUserId());
     }
 
+    // Sprawdza długość treści zgłoszenia
     private boolean isValidDescription(String description) {
         return StringUtils.hasText(description) && description.length() <= MAX_DESCRIPTION_LENGTH;
     }
 
-    // Zmiana statusu zgłoszenia (np. z "NOWY" na "ODCZYTANY" / "ROZWIAZANY")
+    // Zmienia status zgłoszenia
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Report> updateReportStatus(@PathVariable Long id, @RequestParam String status) {
@@ -132,7 +135,7 @@ public class ReportController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Usuwanie powiadomienia po jego odczytaniu lub obsłużeniu
+    // Usuwa zgłoszenie
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Void> deleteReport(@PathVariable Long id) {

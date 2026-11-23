@@ -29,11 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Ładowarki w bazach floty. Każda baza ma ograniczoną liczbę stanowisk: auto wracające z niską baterią
- * od razu się ładuje, jeśli stanowisko jest wolne, a w przeciwnym razie czeka w kolejce bazy.
- * Gdy stanowisko się zwolni, menedżer zleca kierowcy podstawienie i podłączenie auta z kolejki.
- */
+// Zarządza ładowarkami w bazach, kolejką i zadaniami podłączenia
 @Service
 @RequiredArgsConstructor
 public class BaseChargingService {
@@ -49,22 +45,26 @@ public class BaseChargingService {
     private final RouteEntityRepository routeRepository;
     private final BatterySimulationService batterySimulationService;
 
+    // Pojazd w kolejce do ładowarki
     public record QueuedVehicle(Long vehicleId, String registrationNumber, int stateOfCharge, LocalDateTime queuedAt,
                                 Long taskId, String taskDriverId, String taskDriverName) {
     }
 
+    // Pojazd ładujący się w bazie
     public record ChargingVehicle(Long vehicleId, String registrationNumber, int stateOfCharge, LocalDateTime chargingEndsAt) {
     }
 
+    // Stan ładowarek w bazie
     public record BaseChargingStatus(Long baseId, String baseName, int chargerCount, double chargerPowerKW, int freeChargers,
                                      List<ChargingVehicle> charging, List<QueuedVehicle> queue) {
     }
 
+    // Zadanie podłączenia dla frontendu
     public record ChargingTaskDto(Long id, Long vehicleId, String vehicleRegistration, String baseName, String employeeId,
                                   String driverName, String status, LocalDateTime createdAt, LocalDateTime completedAt) {
     }
 
-    // Pojazdy mają zapisane bazy zarówno jako "Gliwice", jak i "Baza Gliwice"
+    // Ujednolica nazwę bazy (bez przedrostka "Baza")
     static String normalizeBaseName(String name) {
         if (name == null) {
             return "";
@@ -73,16 +73,18 @@ public class BaseChargingService {
         return normalized.startsWith("baza ") ? normalized.substring("baza ".length()).trim() : normalized;
     }
 
-    // "w Bazie Katowice" dla nazw zaczynających się od "Baza", w przeciwnym razie "w bazie X"
+    // Zwraca nazwę bazy w formie "w Bazie X"
     static String inBase(BaseLocation base) {
         String name = base.getName();
         return name.startsWith("Baza ") ? "w Bazie " + name.substring("Baza ".length()) : "w bazie " + name;
     }
 
+    // Zmienia pierwszą literę na wielką
     private static String capitalize(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
+    // Zwraca bazę po nazwie
     public Optional<BaseLocation> findBase(String baseName) {
         String normalized = normalizeBaseName(baseName);
         return baseRepository.findAll().stream()
@@ -90,6 +92,7 @@ public class BaseChargingService {
                 .findFirst();
     }
 
+    // Zwraca pojazdy z bazy o danym statusie
     private List<Vehicle> vehiclesInBase(BaseLocation base, VehicleStatus status) {
         String normalized = normalizeBaseName(base.getName());
         return vehicleRepository.findByStatus(status).stream()
@@ -97,14 +100,12 @@ public class BaseChargingService {
                 .toList();
     }
 
+    // Zwraca liczbę wolnych ładowarek w bazie
     private int freeChargers(BaseLocation base) {
         return Math.max(0, base.effectiveChargerCount() - vehiclesInBase(base, VehicleStatus.LADOWANIE).size());
     }
 
-    /**
-     * Pojazd wrócił do bazy po trasie. Przy niskiej baterii kierowca podłącza go od razu, jeśli jest wolne
-     * stanowisko; gdy wszystkie są zajęte, pojazd trafia do kolejki i jest wyłączony z planowania tras.
-     */
+    // Po powrocie z trasy ładuje pojazd albo dodaje go do kolejki
     @Transactional
     public void handleReturnedVehicle(Vehicle vehicle) {
         if (vehicle.getStateOfCharge() >= BatterySimulationService.AUTO_CHARGE_THRESHOLD_PERCENT) {
@@ -113,7 +114,7 @@ public class BaseChargingService {
         }
         Optional<BaseLocation> base = findBase(vehicle.getCurrentBase());
         if (base.isEmpty()) {
-            // Baza spoza listy: nie znamy jej ładowarek, więc ładujemy jak dotąd
+            // Ładuje pojazd z bazy spoza listy mocą domyślną
             batterySimulationService.startCharging(vehicle, BaseLocation.DEFAULT_CHARGER_POWER_KW);
             return;
         }
@@ -124,6 +125,7 @@ public class BaseChargingService {
         }
     }
 
+    // Dodaje pojazd do kolejki i powiadamia menedżera
     private void enqueue(Vehicle vehicle, BaseLocation base) {
         vehicle.setStatus(VehicleStatus.OCZEKUJE_NA_LADOWANIE);
         vehicle.setChargingQueuedAt(LocalDateTime.now());
@@ -132,9 +134,7 @@ public class BaseChargingService {
                 vehicle.getRegistrationNumber(), vehicle.getStateOfCharge(), inBase(base), base.effectiveChargerCount()));
     }
 
-    /**
-     * Ładowanie uruchomione przez menedżera. Gdy w bazie nie ma wolnego stanowiska, pojazd trafia do kolejki.
-     */
+    // Uruchamia ładowanie na prośbę menedżera albo dodaje pojazd do kolejki
     @Transactional
     public Vehicle startManualCharging(Long vehicleId) {
         Vehicle vehicle = vehicleRepository.findByIdForUpdate(vehicleId)
@@ -159,7 +159,7 @@ public class BaseChargingService {
         return vehicleRepository.save(vehicle);
     }
 
-    // Zwolniło się stanowisko: menedżer dowiaduje się, które auto z kolejki można teraz podłączyć
+    // Po zwolnieniu ładowarki powiadamia menedżera o pojeździe z kolejki
     @EventListener
     public void onChargingFinished(BatterySimulationService.ChargingFinishedEvent event) {
         findBase(event.baseName()).ifPresent(base -> {
@@ -176,12 +176,14 @@ public class BaseChargingService {
         });
     }
 
+    // Zwraca kolejkę pojazdów w bazie od najdłużej czekającego
     private List<Vehicle> queue(BaseLocation base) {
         return vehiclesInBase(base, VehicleStatus.OCZEKUJE_NA_LADOWANIE).stream()
                 .sorted(Comparator.comparing(Vehicle::getChargingQueuedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
 
+    // Zwraca stan ładowarek i kolejek we wszystkich bazach
     public List<BaseChargingStatus> getStatus() {
         List<ChargingTask> activeTasks = taskRepository.findByStatusInOrderByCreatedAtAsc(ChargingTask.ACTIVE_STATUSES);
         return baseRepository.findAll().stream()
@@ -203,9 +205,7 @@ public class BaseChargingService {
                 .toList();
     }
 
-    /**
-     * Menedżer zleca kierowcy z tej samej bazy podstawienie auta z kolejki pod ładowarkę.
-     */
+    // Zleca kierowcy z bazy podłączenie pojazdu z kolejki
     @Transactional
     public ChargingTaskDto assignTask(Long vehicleId, String employeeId) {
         Vehicle vehicle = vehicleRepository.findByIdForUpdate(vehicleId)
@@ -245,9 +245,7 @@ public class BaseChargingService {
         return toDto(task);
     }
 
-    /**
-     * Kierowca potwierdza podłączenie. Ładowanie startuje tylko wtedy, gdy stanowisko nadal jest wolne.
-     */
+    // Potwierdza podłączenie i uruchamia ładowanie, jeśli ładowarka jest wolna
     @Transactional
     public ChargingTaskDto completeTask(Long taskId, String employeeId) {
         ChargingTask task = taskRepository.findById(taskId)
@@ -259,7 +257,7 @@ public class BaseChargingService {
         Vehicle vehicle = vehicleRepository.findByIdForUpdate(task.getVehicleId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono pojazdu."));
         if (vehicle.getStatus() != VehicleStatus.OCZEKUJE_NA_LADOWANIE) {
-            // Pojazd został już podłączony inaczej (np. przez menedżera), więc zadanie jest nieaktualne
+            // Zamyka nieaktualne zadanie
             close(task, ChargingTask.STATUS_CANCELLED);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ten pojazd nie czeka już na ładowarkę. Zadanie zostało zamknięte.");
         }
@@ -278,6 +276,7 @@ public class BaseChargingService {
         return toDto(task);
     }
 
+    // Anuluje zadanie podłączenia i powiadamia kierowcę
     @Transactional
     public ChargingTaskDto cancelTask(Long taskId) {
         ChargingTask task = taskRepository.findById(taskId)
@@ -296,24 +295,28 @@ public class BaseChargingService {
         return toDto(task);
     }
 
+    // Zwraca aktywne zadania kierowcy
     public List<ChargingTaskDto> getTasksForDriver(String employeeId) {
         return taskRepository.findByEmployeeIdAndStatusInOrderByCreatedAtAsc(employeeId, ChargingTask.ACTIVE_STATUSES).stream()
                 .map(this::toDto)
                 .toList();
     }
 
+    // Anuluje aktywne zadania pojazdu
     private void cancelActiveTasks(Long vehicleId) {
         taskRepository.findByStatusInOrderByCreatedAtAsc(ChargingTask.ACTIVE_STATUSES).stream()
                 .filter(task -> task.getVehicleId().equals(vehicleId))
                 .forEach(task -> close(task, ChargingTask.STATUS_CANCELLED));
     }
 
+    // Zamyka zadanie z podanym statusem
     private void close(ChargingTask task, String status) {
         task.setStatus(status);
         task.setCompletedAt(LocalDateTime.now());
         taskRepository.save(task);
     }
 
+    // Zwraca kierowcę po ID
     private User findDriver(String employeeId) {
         try {
             return userRepository.findById(Long.valueOf(employeeId))
@@ -324,6 +327,7 @@ public class BaseChargingService {
         }
     }
 
+    // Zwraca imię i nazwisko kierowcy
     private String driverName(String employeeId) {
         try {
             return userRepository.findById(Long.valueOf(employeeId))
@@ -334,7 +338,7 @@ public class BaseChargingService {
         }
     }
 
-    // Powiadomienia menedżera to zgłoszenia widoczne w panelu "Powiadomienia"
+    // Zapisuje powiadomienie dla menedżera
     private void notifyManagers(String vehicleRegistration, String description) {
         reportRepository.save(Report.builder()
                 .description(description)
@@ -343,6 +347,7 @@ public class BaseChargingService {
                 .build());
     }
 
+    // Zamienia zadanie na DTO
     private ChargingTaskDto toDto(ChargingTask task) {
         return new ChargingTaskDto(task.getId(), task.getVehicleId(), task.getVehicleRegistration(), task.getBaseName(),
                 task.getEmployeeId(), driverName(task.getEmployeeId()), task.getStatus(), task.getCreatedAt(), task.getCompletedAt());
