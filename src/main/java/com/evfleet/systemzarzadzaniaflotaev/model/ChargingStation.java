@@ -47,6 +47,9 @@ public class ChargingStation {
 
     private LocalDateTime statusUpdatedAt;
 
+    // Typowa cena za kWh na stacji (mediana cen punktów z EIPA); brak = cena nieznana
+    private Double pricePerKWh;
+
     // Identyfikatory punktów ładowania EIPA tej lokalizacji, potrzebne do dopasowania danych dynamicznych
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "charging_station_points", joinColumns = @JoinColumn(name = "station_id"))

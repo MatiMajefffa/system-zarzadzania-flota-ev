@@ -48,6 +48,7 @@ public class ChargingStationService {
         dto.setFreePoints(station.getFreePoints());
         dto.setTotalPoints(station.getTotalPoints());
         dto.setStatusUpdatedAt(station.getStatusUpdatedAt());
+        dto.setPricePerKWh(station.getPricePerKWh());
         dto.setSource(sourceOf(station.getExternalId()));
 
         if (station.getLocation() != null) {

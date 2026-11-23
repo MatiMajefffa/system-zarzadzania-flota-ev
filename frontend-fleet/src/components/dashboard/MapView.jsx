@@ -45,6 +45,7 @@ export default function MapView({
                                 <Popup>
                                     <strong>{st.name}</strong><br />
                                     Moc: {st.powerKW || 22} kW<br />
+                                    {st.pricePerKWh != null && <>Cena: {st.pricePerKWh.toFixed(2)} zł/kWh<br /></>}
                                     Status: {STATUS_LABELS[st.status] || 'Brak danych'}
                                     {st.totalPoints > 0 && st.freePoints != null && ` (wolne punkty: ${st.freePoints}/${st.totalPoints})`}<br />
                                     {st.statusUpdatedAt && <>Aktualizacja: {new Date(st.statusUpdatedAt).toLocaleTimeString('pl-PL')}<br /></>}
