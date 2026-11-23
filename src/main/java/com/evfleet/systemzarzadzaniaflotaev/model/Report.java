@@ -16,6 +16,8 @@ public class Report {
     public static final String TYPE_SOS = "SOS";
     public static final String TYPE_ISSUE = "USTERKA";
     public static final String TYPE_ROUTE_STATUS = "STATUS_TRASY";
+    // Ładowarki w bazie: kolejka, zwolnione stanowisko, podłączenie pojazdu
+    public static final String TYPE_BASE_CHARGING = "LADOWARKA_W_BAZIE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

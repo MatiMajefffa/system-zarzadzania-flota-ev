@@ -7,6 +7,7 @@ import com.evfleet.systemzarzadzaniaflotaev.model.VehicleType;
 import com.evfleet.systemzarzadzaniaflotaev.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ public class BatterySimulationService {
     public static final int RESERVE_PERCENT = 10;
 
     private final VehicleRepository vehicleRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Ile razy symulacja ładowania biegnie szybciej niż w rzeczywistości (60 = 1 godzina w 1 minutę)
     @Value("${application.simulation.charging-speed}")
@@ -162,13 +164,18 @@ public class BatterySimulationService {
         vehicle.setTotalMileage(mileage + distanceKm);
     }
 
-    // Rozpoczyna ładowanie w bazie do 100%; czas zależy od brakującej energii i mocy ładowarki
-    public void startCharging(Vehicle vehicle) {
+    // Pojazd podłączony do ładowarki w bazie skończył się ładować i zwolnił stanowisko
+    public record ChargingFinishedEvent(Long vehicleId, String registrationNumber, String baseName) {
+    }
+
+    // Rozpoczyna ładowanie w bazie do 100%; czas zależy od brakującej energii i mocy ładowarki bazy
+    public void startCharging(Vehicle vehicle, double chargerPowerKW) {
         double missingKWh = (100 - vehicle.getStateOfCharge()) / 100.0 * vehicle.getBatteryCapacityKWh();
-        double realSeconds = missingKWh / (DEFAULT_CHARGER_POWER_KW * CHARGING_EFFICIENCY) * 3600;
+        double realSeconds = missingKWh / (chargerPowerKW * CHARGING_EFFICIENCY) * 3600;
 
         LocalDateTime now = LocalDateTime.now();
         vehicle.setStatus(VehicleStatus.LADOWANIE);
+        vehicle.setChargingQueuedAt(null);
         vehicle.setChargingStartSoc(vehicle.getStateOfCharge());
         vehicle.setChargingStartedAt(now);
         vehicle.setChargingEndsAt(now.plus(Duration.ofMillis((long) (realSeconds / chargingSpeed * 1000))));
@@ -194,6 +201,8 @@ public class BatterySimulationService {
                 vehicle.setChargingStartSoc(null);
                 vehicle.setChargingStartedAt(null);
                 vehicle.setChargingEndsAt(null);
+                // Stanowisko jest wolne: kolejka w bazie może dostać kolejne auto
+                eventPublisher.publishEvent(new ChargingFinishedEvent(vehicle.getId(), vehicle.getRegistrationNumber(), vehicle.getCurrentBase()));
             }
         }
     }

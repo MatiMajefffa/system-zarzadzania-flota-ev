@@ -11,6 +11,7 @@ import InfoIcon from '@mui/icons-material/Info';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { formatPln } from './routeFormat';
+import BaseChargingPanel from './BaseChargingPanel';
 
 const VEHICLE_TYPE_LABELS = { OSOBOWY: 'Osobowy', MALY_DOSTAWCZAK: 'Mały dostawczy', DUZY_DOSTAWCZAK: 'Duży dostawczy' };
 const ROUTE_STATUS_LABELS = { ZLECONA: 'Oczekuje na rozpoczęcie', W_TRAKCIE: 'W trakcie', ZAKONCZONA: 'Zakończona' };
@@ -68,7 +69,8 @@ export default function VehiclesView({
                                          message, setMessage, showVehicleForm, setShowVehicleForm, newVehicle,
                                          setNewVehicle, bases, handleAddVehicle, loading, vehicles, setSelectedVehicle,
                                          setShowVehicleDetails, showVehicleDetails, selectedVehicle: selectedVehicleSnapshot, handleToggleBlockVehicle,
-                                         deleteCode, setDeleteCode, handleDeleteVehicle, baseIcon, handleStartCharging, handleUpdateVehicleSettings
+                                         deleteCode, setDeleteCode, handleDeleteVehicle, baseIcon, handleStartCharging, handleUpdateVehicleSettings,
+                                         drivers, activeRoutes, onVehiclesChanged
                                      }) {
     // Lista odświeża się w tle, więc szczegóły pokazują aktualną baterię i przebieg
     const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleSnapshot?.id) ?? selectedVehicleSnapshot;
@@ -95,6 +97,7 @@ export default function VehiclesView({
         if (vehicle.status === 'LADOWANIE' && vehicle.chargingEndsAt) {
             return `Ładowanie do ${new Date(vehicle.chargingEndsAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`;
         }
+        if (vehicle.status === 'OCZEKUJE_NA_LADOWANIE') return 'Czeka na ładowarkę';
         return vehicle.status;
     };
 
@@ -143,6 +146,8 @@ export default function VehiclesView({
                     </Box>
                 </Paper>
             )}
+
+            <BaseChargingPanel drivers={drivers} activeRoutes={activeRoutes} onChanged={onVehiclesChanged} />
 
             <TableContainer component={Paper}>
                 <Table sx={{ minWidth: 650 }}>
@@ -207,10 +212,10 @@ export default function VehiclesView({
                                     <Button
                                         variant="outlined"
                                         sx={{ mt: 1 }}
-                                        disabled={selectedVehicle.status !== 'DOSTEPNY' || selectedVehicle.stateOfCharge >= 100}
+                                        disabled={!['DOSTEPNY', 'OCZEKUJE_NA_LADOWANIE'].includes(selectedVehicle.status) || selectedVehicle.stateOfCharge >= 100}
                                         onClick={() => handleStartCharging(selectedVehicle.id)}
                                     >
-                                        Naładuj w bazie
+                                        {selectedVehicle.status === 'OCZEKUJE_NA_LADOWANIE' ? 'Podłącz teraz (jeśli jest wolna ładowarka)' : 'Naładuj w bazie'}
                                     </Button>
 
                                     <FormControlLabel

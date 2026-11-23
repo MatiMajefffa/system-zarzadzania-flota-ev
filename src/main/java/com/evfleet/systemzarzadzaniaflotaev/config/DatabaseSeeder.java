@@ -227,6 +227,8 @@ public class DatabaseSeeder implements CommandLineRunner {
             base.setName((String) data[0]);
             base.setLatitude((Double) data[1]);
             base.setLongitude((Double) data[2]);
+            base.setChargerCount(BaseLocation.DEFAULT_CHARGER_COUNT);
+            base.setChargerPowerKW(BaseLocation.DEFAULT_CHARGER_POWER_KW);
             bases.add(base);
         }
 

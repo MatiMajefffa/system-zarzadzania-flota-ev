@@ -30,6 +30,7 @@ public class VehicleService {
     private final BatterySimulationService batterySimulationService;
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
+    private final BaseChargingService baseChargingService;
 
     // Pobranie wszystkich pojazdów jako DTO
     public List<VehicleDto> getAllVehicles() {
@@ -132,18 +133,10 @@ public class VehicleService {
         return convertToDto(vehicleRepository.save(vehicle));
     }
 
-    // Ręczne uruchomienie ładowania w bazie (Menedżer)
+    // Ręczne uruchomienie ładowania w bazie (Menedżer); bez wolnej ładowarki pojazd trafia do kolejki
     @Transactional
     public VehicleDto startCharging(Long id) {
-        Vehicle vehicle = vehicleRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono pojazdu."));
-
-        if (vehicle.getStatus() != VehicleStatus.DOSTEPNY || vehicle.getStateOfCharge() >= 100) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tego pojazdu nie można teraz ładować.");
-        }
-
-        batterySimulationService.startCharging(vehicle);
-        return convertToDto(vehicleRepository.save(vehicle));
+        return convertToDto(baseChargingService.startManualCharging(id));
     }
 
     // --- Metody pomocnicze do mapowania ---

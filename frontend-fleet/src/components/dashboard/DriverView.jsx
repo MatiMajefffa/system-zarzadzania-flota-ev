@@ -12,6 +12,7 @@ import MapIcon from '@mui/icons-material/Map';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import { formatChargingStop, formatEta, formatSoc, formatTimelineStep } from './routeFormat';
 import { getPhaseLabel } from './driverPositions';
+import ChargingTasksCard from './ChargingTasksCard';
 
 const formatDuration = (minutes) => {
     if (minutes == null) return '—';
@@ -68,6 +69,8 @@ export default function DriverView({
                     }}
                 />
             )}
+
+            <ChargingTasksCard />
 
             {tripStage === 'IDLE' && (
                 <Grid container spacing={3}>
