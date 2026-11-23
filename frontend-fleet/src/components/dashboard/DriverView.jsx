@@ -10,7 +10,7 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import MapIcon from '@mui/icons-material/Map';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
-import { formatChargingStop, formatEta } from './routeFormat';
+import { formatChargingStop, formatEta, formatSoc, formatTimelineStep } from './routeFormat';
 import { getPhaseLabel } from './driverPositions';
 
 const formatDuration = (minutes) => {
@@ -167,7 +167,15 @@ export default function DriverView({
                     {currentLocation?.phase && (
                         <Alert severity="info" sx={{ mb: 3 }}>
                             <strong>{getPhaseLabel(currentLocation)}</strong>
+                            {formatSoc(currentLocation) && <> · {formatSoc(currentLocation)}</>}
                             {formatEta(currentLocation) && <> · {formatEta(currentLocation)}</>}
+                            {currentLocation.timeline?.length > 0 && (
+                                <Box component="ol" sx={{ m: 0, mt: 1, pl: 2.5 }}>
+                                    {currentLocation.timeline.map((step, index) => (
+                                        <li key={`${step.type}-${index}`}>{formatTimelineStep(step)}</li>
+                                    ))}
+                                </Box>
+                            )}
                         </Alert>
                     )}
 

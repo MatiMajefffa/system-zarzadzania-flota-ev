@@ -8,7 +8,7 @@ import MailOutlineIcon from '@mui/icons-material/MailOutlined';
 import MapIcon from '@mui/icons-material/Map';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';
-import { formatEta } from './routeFormat';
+import { formatEta, formatSoc } from './routeFormat';
 import RouteStatusChip from './RouteStatusChip';
 import RoutePlanDetails from './RoutePlanDetails';
 
@@ -226,6 +226,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                                         <strong>{driver ? getDriverName(driver) : `Trasa ${position.routeId}`}</strong><br />
                                         {getPhaseLabel(position)}<br />
                                         Postęp: {position.progressPercent}%
+                                        {formatSoc(position) && <><br />{formatSoc(position)}</>}
                                         {formatEta(position) && <><br />{formatEta(position)}</>}
                                     </Popup>
                                 </Marker>
@@ -273,6 +274,7 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
                                                     {position && (
                                                         <Typography variant="caption" color="text.secondary" display="block">
                                                             {getPhaseLabel(position)}, {position.progressPercent}%
+                                                            {position.socPercent != null && `, bateria ${Math.round(position.socPercent)}%`}
                                                             {formatEta(position) && <><br />{formatEta(position)}</>}
                                                         </Typography>
                                                     )}

@@ -61,6 +61,11 @@ public class RouteEntity {
     private String pathGeometry;
     private Double plannedDurationSeconds;
 
+    // Oś czasu symulacji (JSON z RouteTimeline): jazda, ładowanie, pobyt w celu, powrót
+    @JsonIgnore
+    @Column(columnDefinition = "text")
+    private String timeline;
+
     private LocalDateTime startedAt; // Odbiór pojazdu
     private LocalDateTime arrivedAt; // Dojazd do celu
 
