@@ -48,7 +48,8 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final RouteEntityRepository routeEntityRepository;
     private final DriverNotificationRepository driverNotificationRepository;
 
-    // Każda tabela jest uzupełniana tylko wtedy, gdy jest pusta, więc istniejące dane pozostają bez zmian
+    // Tabele są uzupełniane tylko wtedy, gdy są puste; wyjątkiem jest flota, do której dochodzą brakujące pojazdy.
+    // Istniejące dane pozostają bez zmian.
     @Override
     public void run(String... args) throws Exception {
         if (baseLocationRepository.count() == 0) {
@@ -61,10 +62,8 @@ public class DatabaseSeeder implements CommandLineRunner {
             System.out.println("✅ Pomyślnie załadowano testowe stacje ładowania!");
         }
 
-        if (vehicleRepository.count() == 0) {
-            seedVehicles();
-            System.out.println("✅ Pomyślnie załadowano 30 pojazdów EV do bazy danych!");
-        }
+        // Flota jest uzupełniana przy każdym starcie: dochodzą tylko brakujące pojazdy, istniejące zostają
+        seedVehicles();
 
         // Menedżer powstaje przed kierowcami, dzięki czemu w pustej bazie ma ID 1000
         if (userRepository.findByRole(Role.MANAGER).isEmpty()) {
@@ -234,6 +233,57 @@ public class DatabaseSeeder implements CommandLineRunner {
         baseLocationRepository.saveAll(bases);
     }
 
+    // Parametry modelu: pojemność baterii [kWh], maksymalna moc ładowania DC [kW] i średnie zużycie [kWh/km]
+    // (przybliżone dane producentów i testów drogowych)
+    private record VehicleSpec(String model, double batteryKWh, double maxChargingPowerKW, double consumptionKWhPerKm) {
+    }
+
+    private static final VehicleSpec[] LUXURY_CARS = {
+            new VehicleSpec("Tesla Model S Plaid", 100.0, 250.0, 0.19),
+            new VehicleSpec("Mercedes EQS 450+", 108.4, 200.0, 0.18),
+            new VehicleSpec("Porsche Taycan 4S", 93.4, 270.0, 0.21),
+            new VehicleSpec("Audi RS e-tron GT", 93.4, 270.0, 0.22),
+            new VehicleSpec("BMW i7 xDrive60", 101.7, 195.0, 0.20),
+            new VehicleSpec("Lucid Air Grand Touring", 112.0, 300.0, 0.16),
+            new VehicleSpec("Tesla Model X", 100.0, 250.0, 0.21),
+            new VehicleSpec("Mercedes EQE 350", 90.6, 170.0, 0.18),
+            new VehicleSpec("Porsche Taycan Turbo", 93.4, 270.0, 0.22),
+            new VehicleSpec("BMW iX xDrive50", 105.2, 195.0, 0.21)
+    };
+
+    private static final VehicleSpec[] SMALL_VANS = {
+            new VehicleSpec("Renault Kangoo Van E-Tech", 45.0, 80.0, 0.20),
+            new VehicleSpec("Nissan Townstar EV", 44.0, 75.0, 0.20),
+            new VehicleSpec("Peugeot e-Partner", 50.0, 100.0, 0.21),
+            new VehicleSpec("Citroen e-Berlingo Van", 50.0, 100.0, 0.21),
+            new VehicleSpec("Opel Combo-e Cargo", 50.0, 100.0, 0.21),
+            new VehicleSpec("Toyota Proace City Electric", 50.0, 100.0, 0.21),
+            new VehicleSpec("Fiat E-Doblo", 50.0, 100.0, 0.21),
+            new VehicleSpec("Renault Kangoo Maxi Z.E.", 33.0, 22.0, 0.19),
+            new VehicleSpec("Nissan e-NV200", 40.0, 50.0, 0.22),
+            new VehicleSpec("Maxus eDeliver 3", 50.2, 45.0, 0.23)
+    };
+
+    private static final VehicleSpec[] LARGE_VANS = {
+            new VehicleSpec("Ford E-Transit", 68.0, 115.0, 0.30),
+            new VehicleSpec("Mercedes eSprinter", 113.0, 115.0, 0.31),
+            new VehicleSpec("Fiat E-Ducato", 79.0, 50.0, 0.29),
+            new VehicleSpec("Renault Master E-Tech", 52.0, 130.0, 0.28),
+            new VehicleSpec("Volkswagen e-Crafter", 35.8, 40.0, 0.27),
+            new VehicleSpec("Maxus eDeliver 9", 88.5, 80.0, 0.31),
+            new VehicleSpec("Peugeot e-Boxer", 70.0, 100.0, 0.30),
+            new VehicleSpec("Citroen e-Jumper", 70.0, 100.0, 0.30),
+            new VehicleSpec("Opel Movano-e", 70.0, 100.0, 0.30),
+            new VehicleSpec("Iveco eDaily", 111.0, 80.0, 0.33)
+    };
+
+    private static final int VEHICLES_PER_TYPE_PER_BASE = 2;
+
+    /**
+     * Każda baza ma po 2 pojazdy każdego typu. Drugi pojazd danego typu to inny model niż pierwszy,
+     * więc różni się baterią, mocą ładowania i zużyciem. Pojazd rozpoznajemy po numerze rejestracyjnym:
+     * brakujące są tworzone, a w istniejących uzupełniane są tylko puste parametry, jeśli model się zgadza.
+     */
     private void seedVehicles() {
         String[] bases = {
                 "Katowice", "Gliwice", "Zabrze", "Bytom",
@@ -243,72 +293,74 @@ public class DatabaseSeeder implements CommandLineRunner {
 
         String[] plates = {"SK", "SG", "SZ", "SY", "SO", "ST", "SR", "SD", "SH", "SL"};
 
-        // Model, pojemność baterii [kWh], maksymalna moc ładowania DC [kW] (przybliżone dane producentów)
-        Object[][] luxuryCars = {
-                {"Tesla Model S Plaid", 100.0, 250.0}, {"Mercedes EQS 450+", 108.4, 200.0},
-                {"Porsche Taycan 4S", 93.4, 270.0}, {"Audi RS e-tron GT", 93.4, 270.0},
-                {"BMW i7 xDrive60", 101.7, 195.0}, {"Lucid Air Grand Touring", 112.0, 300.0},
-                {"Tesla Model X", 100.0, 250.0}, {"Mercedes EQE 350", 90.6, 170.0},
-                {"Porsche Taycan Turbo", 93.4, 270.0}, {"BMW iX xDrive50", 105.2, 195.0}
-        };
+        int created = 0;
+        int completed = 0;
+        for (int i = 0; i < bases.length; i++) {
+            for (int slot = 0; slot < VEHICLES_PER_TYPE_PER_BASE; slot++) {
+                // Drugi pojazd bierze model przesunięty o połowę listy, żeby w bazie nie było dwóch takich samych
+                int modelIndex = (i + slot * 5) % 10;
+                // Numery jak dotąd: pierwszy pojazd "SK 1000VIP", drugi "SK 1001VIP"
+                String number = i + "0" + slot;
 
-        Object[][] smallVans = {
-                {"Renault Kangoo Van E-Tech", 45.0, 80.0}, {"Nissan Townstar EV", 44.0, 75.0},
-                {"Peugeot e-Partner", 50.0, 100.0}, {"Citroen e-Berlingo Van", 50.0, 100.0},
-                {"Opel Combo-e Cargo", 50.0, 100.0}, {"Toyota Proace City Electric", 50.0, 100.0},
-                {"Fiat E-Doblo", 50.0, 100.0}, {"Renault Kangoo Maxi Z.E.", 33.0, 22.0},
-                {"Nissan e-NV200", 40.0, 50.0}, {"Maxus eDeliver 3", 50.2, 45.0}
-        };
-
-        Object[][] largeVans = {
-                {"Ford E-Transit", 68.0, 115.0}, {"Mercedes eSprinter", 113.0, 115.0},
-                {"Fiat E-Ducato", 79.0, 50.0}, {"Renault Master E-Tech", 52.0, 130.0},
-                {"Volkswagen e-Crafter", 35.8, 40.0}, {"Maxus eDeliver 9", 88.5, 80.0},
-                {"Peugeot e-Boxer", 70.0, 100.0}, {"Citroen e-Jumper", 70.0, 100.0},
-                {"Opel Movano-e", 70.0, 100.0}, {"Iveco eDaily", 111.0, 80.0}
-        };
-
-        List<Vehicle> fleet = new ArrayList<>();
-
-        for (int i = 0; i < 10; i++) {
-            String base = bases[i];
-            String platePrefix = plates[i];
-
-            fleet.add(createVehicle(
-                    platePrefix + " 1" + i + "00VIP",
-                    luxuryCars[i],
-                    base,
-                    1500.0 + (i * 200),
-                    VehicleType.OSOBOWY
-            ));
-
-            fleet.add(createVehicle(
-                    platePrefix + " 2" + i + "00VAN",
-                    smallVans[i],
-                    base,
-                    12500.0 + (i * 1500),
-                    VehicleType.MALY_DOSTAWCZAK
-            ));
-
-            fleet.add(createVehicle(
-                    platePrefix + " 3" + i + "00TRK",
-                    largeVans[i],
-                    base,
-                    25000.0 + (i * 3000),
-                    VehicleType.DUZY_DOSTAWCZAK
-            ));
+                int[] result = {
+                        ensureVehicle(plates[i] + " 1" + number + "VIP", LUXURY_CARS[modelIndex], bases[i],
+                                1500.0 + i * 200 + slot * 8000, VehicleType.OSOBOWY),
+                        ensureVehicle(plates[i] + " 2" + number + "VAN", SMALL_VANS[modelIndex], bases[i],
+                                12500.0 + i * 1500 + slot * 9000, VehicleType.MALY_DOSTAWCZAK),
+                        ensureVehicle(plates[i] + " 3" + number + "TRK", LARGE_VANS[modelIndex], bases[i],
+                                25000.0 + i * 3000 + slot * 11000, VehicleType.DUZY_DOSTAWCZAK)
+                };
+                for (int outcome : result) {
+                    if (outcome == CREATED) created++;
+                    if (outcome == COMPLETED) completed++;
+                }
+            }
         }
 
-        vehicleRepository.saveAll(fleet);
+        if (created > 0 || completed > 0) {
+            System.out.println("✅ Flota: dodano " + created + " pojazdów, uzupełniono parametry " + completed + " pojazdów");
+        }
     }
 
-    // spec: model, pojemność baterii [kWh], maksymalna moc ładowania [kW]
-    private Vehicle createVehicle(String registration, Object[] spec, String base, Double mileage, VehicleType type) {
+    private static final int UNCHANGED = 0;
+    private static final int CREATED = 1;
+    private static final int COMPLETED = 2;
+
+    private int ensureVehicle(String registration, VehicleSpec spec, String base, double mileage, VehicleType type) {
+        Optional<Vehicle> existing = vehicleRepository.findByRegistrationNumber(registration);
+        if (existing.isEmpty()) {
+            vehicleRepository.save(createVehicle(registration, spec, base, mileage, type));
+            return CREATED;
+        }
+
+        // Nie nadpisujemy danych zmienionych przez menedżera: tylko puste pola i tylko dla tego samego modelu
+        Vehicle vehicle = existing.get();
+        if (!spec.model().equals(vehicle.getModel())) {
+            return UNCHANGED;
+        }
+        boolean changed = false;
+        if (vehicle.getMaxChargingPowerKW() == null) {
+            vehicle.setMaxChargingPowerKW(spec.maxChargingPowerKW());
+            changed = true;
+        }
+        if (vehicle.getConsumptionKWhPerKm() == null) {
+            vehicle.setConsumptionKWhPerKm(spec.consumptionKWhPerKm());
+            changed = true;
+        }
+        if (changed) {
+            vehicleRepository.save(vehicle);
+            return COMPLETED;
+        }
+        return UNCHANGED;
+    }
+
+    private Vehicle createVehicle(String registration, VehicleSpec spec, String base, double mileage, VehicleType type) {
         Vehicle v = new Vehicle();
         v.setRegistrationNumber(registration);
-        v.setModel((String) spec[0]);
-        v.setBatteryCapacityKWh((Double) spec[1]);
-        v.setMaxChargingPowerKW((Double) spec[2]);
+        v.setModel(spec.model());
+        v.setBatteryCapacityKWh(spec.batteryKWh());
+        v.setMaxChargingPowerKW(spec.maxChargingPowerKW());
+        v.setConsumptionKWhPerKm(spec.consumptionKWhPerKm());
         v.setStateOfCharge(75 + (int)(Math.random() * 26));
         v.setStatus(VehicleStatus.DOSTEPNY);
         v.setIsBlocked(false);

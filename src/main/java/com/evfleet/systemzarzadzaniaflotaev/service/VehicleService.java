@@ -86,7 +86,7 @@ public class VehicleService {
 
         return new VehicleDetailsDto(
                 vehicle.getVehicleType(),
-                energyKWh / batterySimulationService.getBaseConsumption(vehicle.getVehicleType()),
+                energyKWh / batterySimulationService.getBaseConsumption(vehicle),
                 routeRepository.countByVehicleIdAndStatus(id, RouteEntity.STATUS_FINISHED),
                 findRouteSummary(id, List.of(RouteEntity.STATUS_FINISHED)),
                 findRouteSummary(id, RouteEntity.ACTIVE_STATUSES),

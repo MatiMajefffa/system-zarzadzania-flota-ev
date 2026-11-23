@@ -20,6 +20,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     boolean existsByRegistrationNumber(String registrationNumber);
 
+    Optional<Vehicle> findByRegistrationNumber(String registrationNumber);
+
     // Blokada wiersza, aby dwa równoczesne zlecenia nie zarezerwowały tego samego pojazdu
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Vehicle v where v.id = :id")
