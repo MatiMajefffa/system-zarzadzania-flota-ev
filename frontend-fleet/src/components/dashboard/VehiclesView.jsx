@@ -12,6 +12,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { formatPln } from './routeFormat';
 import BaseChargingPanel from './BaseChargingPanel';
+import RoutePhotos from './RoutePhotos';
 
 // Nazwy typów pojazdów i statusów tras
 const VEHICLE_TYPE_LABELS = { OSOBOWY: 'Osobowy', MALY_DOSTAWCZAK: 'Mały dostawczy', DUZY_DOSTAWCZAK: 'Duży dostawczy' };
@@ -34,6 +35,7 @@ function RouteSummary({ title, route }) {
                     {route.startedAt && <Typography variant="body2">Odbiór auta: {formatDate(route.startedAt)}</Typography>}
                     {route.drivingMinutes != null && <Typography variant="body2">Czas dojazdu: {route.drivingMinutes} min</Typography>}
                     {route.plannedCostPln != null && <Typography variant="body2">Koszt planowany: {formatPln(route.plannedCostPln)}</Typography>}
+                    {route.status !== 'ZLECONA' && <RoutePhotos routeId={route.id} />}
                 </>
             ) : (
                 <Typography variant="body2" color="text.secondary">Brak</Typography>

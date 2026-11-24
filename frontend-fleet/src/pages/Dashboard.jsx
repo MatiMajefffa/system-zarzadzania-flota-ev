@@ -338,10 +338,34 @@ export default function Dashboard() {
         if (!navigationTab) window.location.href = url;
     };
 
+    // Wysyła zdjęcie kierowcy na serwer
+    const uploadRoutePhoto = async (file, type) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('type', type === 'pickup' ? 'ODBIOR' : 'ZWROT');
+        const response = await fetch(`/api/routes/${routeResult.assignedRouteId}/photos`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData
+        });
+        if (!response.ok) throw new Error(await response.text() || 'Nie udało się wysłać zdjęcia.');
+    };
+
     // Zapisuje zdjęcie i przechodzi do kolejnego etapu podróży
     const handlePhotoUpload = async (e, type) => {
         const file = e.target.files[0];
+        if (!file) return;
         let startLocation = null;
+
+        // Wysyła zdjęcie przed zmianą etapu
+        try {
+            await uploadRoutePhoto(file, type);
+        } catch (err) {
+            console.error(err);
+            e.target.value = '';
+            showMessage(err.message || 'Błąd wysyłania zdjęcia. Spróbuj ponownie.', 'error');
+            return;
+        }
 
         // Przy odbiorze rozpoczyna trasę z położenia kierowcy
         if (type === 'pickup') {
@@ -374,7 +398,7 @@ export default function Dashboard() {
         if (type === 'pickup' && !startLocation) {
             showMessage('Nie udało się pobrać Twojej lokalizacji, więc trasa startuje z bazy. Sprawdź zgodę na lokalizację w przeglądarce.', 'warning', 10000);
         } else {
-            showMessage(`Zdjęcie (${type === 'pickup' ? 'Odbiór' : 'Zwrot'}) zapisane lokalnie.`, 'success');
+            showMessage(`Zdjęcie (${type === 'pickup' ? 'Odbiór' : 'Zwrot'}) wysłane do menedżera.`, 'success');
         }
         if (type === 'pickup') {
             if (startLocation) setRouteWaypoints(previous => ({ ...previous, origin: startLocation }));
