@@ -11,14 +11,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** Endpointy baz floty (/api/bases). */
 @RestController
 @RequestMapping("/api/bases")
 @RequiredArgsConstructor
 public class BaseController {
 
+    /** Repozytorium baz. */
     private final BaseLocationRepository baseLocationRepository;
 
-    // Zwraca listę baz
+    /**
+     * Zwraca listę baz.
+     *
+     * @return lista baz
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<BaseLocation>> getAllBases() {

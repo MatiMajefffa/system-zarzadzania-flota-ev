@@ -1,3 +1,5 @@
+/** @module api/axios */
+
 import axios from 'axios';
 
 // Klient HTTP z adresem API

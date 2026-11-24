@@ -23,37 +23,93 @@ import java.util.stream.Collectors;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
 
-// Symuluje przejazd kierowcy według osi czasu trasy
+/** Symuluje przejazd kierowcy według osi czasu trasy. */
 @Service
 @Slf4j
 public class RouteTrackingService {
 
-    // Etapy przejazdu widoczne w panelach
-    public enum Phase { DO_CELU, CZEKA_NA_LADOWARKE, LADOWANIE, NA_MIEJSCU, POWROT, W_BAZIE }
+    /** Etapy przejazdu widoczne w panelach. */
+    public enum Phase {
+        /** Jazda do celu. */
+        DO_CELU,
+        /** Czekanie na zajętą ładowarkę. */
+        CZEKA_NA_LADOWARKE,
+        /** Ładowanie na stacji. */
+        LADOWANIE,
+        /** Na miejscu docelowym. */
+        NA_MIEJSCU,
+        /** Powrót do bazy. */
+        POWROT,
+        /** Pojazd w bazie. */
+        W_BAZIE
+    }
 
-    // Symulowana pozycja, bateria i ETA pojazdu
+    /**
+     * Symulowana pozycja, bateria i ETA pojazdu.
+     *
+     * @param routeId ID trasy
+     * @param latitude szerokość geograficzna
+     * @param longitude długość geograficzna
+     * @param phase etap przejazdu
+     * @param progressPercent postęp etapu w %
+     * @param stationName nazwa stacji albo null
+     * @param eta przewidywany koniec etapu
+     * @param socPercent stan baterii w %
+     * @param note opis zdarzenia
+     */
     public record SimulatedPosition(Long routeId, double latitude, double longitude, Phase phase,
                                     int progressPercent, String stationName, LocalDateTime eta, Double socPercent,
                                     String note) {
     }
 
-    // Etap podróży dla kierowcy
+    /**
+     * Etap podróży dla kierowcy.
+     *
+     * @param type rodzaj kroku
+     * @param durationMinutes czas trwania w minutach albo null
+     * @param distanceKm dystans w km
+     * @param stationName nazwa stacji albo null
+     * @param startSocPercent stan baterii na początku w %
+     * @param endSocPercent stan baterii na końcu w %
+     * @param note opis zdarzenia
+     */
     public record TimelineStep(Type type, Double durationMinutes, double distanceKm, String stationName,
                                double startSocPercent, double endSocPercent, String note) {
     }
 
-    // Pozycja, przebieg i etapy trasy dla kierowcy
+    /**
+     * Pozycja, przebieg i etapy trasy dla kierowcy.
+     *
+     * @param position aktualna pozycja
+     * @param path przebieg trasy [długość, szerokość]
+     * @param timeline kroki osi czasu
+     */
     public record RouteTracking(SimulatedPosition position, List<double[]> path, List<TimelineStep> timeline) {
     }
 
-    // Przebieg trasy z czasem jazdy w każdym punkcie
+    /**
+     * Przebieg trasy z czasem jazdy w każdym punkcie.
+     *
+     * @param points punkty przebiegu [długość, szerokość]
+     * @param legSeconds czas każdego odcinka w sekundach
+     * @param legKm długość każdego odcinka w km
+     * @param legSpeedFactors mnożnik zużycia każdego odcinka
+     */
     private record TimedPath(List<double[]> points, List<Double> legSeconds, List<Double> legKm, List<Double> legSpeedFactors) {
-        // Zwraca łączny czas jazdy po przebiegu
+        /**
+         * Zwraca łączny czas jazdy po przebiegu.
+         *
+         * @return czas całej trasy w sekundach
+         */
         double totalSeconds() {
             return points.get(points.size() - 1)[2];
         }
 
-        // Zwraca średni mnożnik prędkości całego przebiegu
+        /**
+         * Zwraca średni mnożnik prędkości całego przebiegu.
+         *
+         * @return średni mnożnik zużycia
+         */
         double averageSpeedFactor() {
             double km = legKm.stream().mapToDouble(Double::doubleValue).sum();
             double weighted = 0;
@@ -64,22 +120,38 @@ public class RouteTrackingService {
         }
     }
 
-    // Szansa i długość korka
+    /** Szansa i długość korka. */
     private static final double TRAFFIC_PROBABILITY = 0.35;
+    /** Najmniejsze opóźnienie przez korek (część czasu jazdy). */
     private static final double TRAFFIC_MIN_DELAY = 0.10;
+    /** Największe opóźnienie przez korek (część czasu jazdy). */
     private static final double TRAFFIC_MAX_DELAY = 0.40;
-    // Szansa i czas oczekiwania na zajętą ładowarkę
+    /** Szansa i czas oczekiwania na zajętą ładowarkę. */
     private static final double BUSY_CHARGER_PROBABILITY = 0.30;
+    /** Najkrótsze czekanie na zajętą ładowarkę w minutach. */
     private static final double BUSY_CHARGER_MIN_MINUTES = 5;
+    /** Najdłuższe czekanie na zajętą ładowarkę w minutach. */
     private static final double BUSY_CHARGER_MAX_MINUTES = 20;
 
+    /** Serwis tras OSRM. */
     private final RouteService routeService;
+    /** Serwis symulacji baterii. */
     private final BatterySimulationService batterySimulationService;
+    /** Zegar symulacji. */
     private final SimulationClockService clock;
+    /** Czy losować zdarzenia na trasie. */
     private final boolean randomEvents;
+    /** Parser JSON. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // Tworzy usługę z ustawieniem losowych zdarzeń
+    /**
+     * Tworzy usługę z ustawieniem losowych zdarzeń.
+     *
+     * @param routeService serwis tras OSRM
+     * @param batterySimulationService serwis symulacji baterii
+     * @param clock zegar symulacji
+     * @param randomEvents czy losować zdarzenia na trasie
+     */
     public RouteTrackingService(RouteService routeService, BatterySimulationService batterySimulationService,
                                 SimulationClockService clock,
                                 @Value("${application.simulation.random-events:true}") boolean randomEvents) {
@@ -89,7 +161,15 @@ public class RouteTrackingService {
         this.randomEvents = randomEvents;
     }
 
-    // Wyznacza przebieg dojazdu i tworzy oś czasu przy starcie trasy
+    /**
+     * Wyznacza przebieg dojazdu i tworzy oś czasu przy starcie trasy.
+     *
+     * @param route trasa
+     * @param vehicle pojazd
+     * @param temperatureC temperatura w °C
+     * @param driverLatitude szerokość geograficzna kierowcy albo null
+     * @param driverLongitude długość geograficzna kierowcy albo null
+     */
     public void recordOutboundPath(RouteEntity route, Vehicle vehicle, double temperatureC,
                                    Double driverLatitude, Double driverLongitude) {
         if (route.getStartLat() == null || route.getEndLat() == null) {
@@ -109,7 +189,13 @@ public class RouteTrackingService {
         });
     }
 
-    // Wyznacza powrót do bazy i dopisuje go do osi czasu
+    /**
+     * Wyznacza powrót do bazy i dopisuje go do osi czasu.
+     *
+     * @param route trasa
+     * @param vehicle pojazd
+     * @param temperatureC temperatura w °C
+     */
     public void recordReturnPath(RouteEntity route, Vehicle vehicle, double temperatureC) {
         if (route.getStartLat() == null || route.getEndLat() == null) {
             return;
@@ -151,7 +237,12 @@ public class RouteTrackingService {
         saveTimeline(route, new RouteTimeline(timeline.get().capacityKWh(), segments));
     }
 
-    // Zwraca energię w celu i dystans dojazdu z osi czasu
+    /**
+     * Zwraca energię w celu i dystans dojazdu z osi czasu.
+     *
+     * @param route trasa
+     * @return [zużyta energia w kWh, dystans w km] albo pusty wynik
+     */
     public Optional<double[]> outboundResult(RouteEntity route) {
         return readTimeline(route).flatMap(timeline -> timeline.segments().stream()
                 .filter(segment -> segment.type() == Type.AT_DESTINATION)
@@ -160,7 +251,12 @@ public class RouteTrackingService {
                         .filter(segment -> segment.type() == Type.DRIVE).mapToDouble(Segment::distanceKm).sum()}));
     }
 
-    // Zwraca energię po powrocie i dystans powrotu z osi czasu
+    /**
+     * Zwraca energię po powrocie i dystans powrotu z osi czasu.
+     *
+     * @param route trasa
+     * @return [zużyta energia w kWh, dystans w km] albo pusty wynik
+     */
     public Optional<double[]> returnResult(RouteEntity route) {
         return readTimeline(route).flatMap(timeline -> timeline.segments().stream()
                 .filter(segment -> segment.type() == Type.RETURN)
@@ -168,7 +264,15 @@ public class RouteTrackingService {
                 .map(segment -> new double[]{segment.endEnergyKWh(), segment.distanceKm()}));
     }
 
-    // Tworzy oś czasu dojazdu: jazda, kolejka, ładowanie, pobyt w celu
+    /**
+     * Tworzy oś czasu dojazdu: jazda, kolejka, ładowanie, pobyt w celu.
+     *
+     * @param route trasa
+     * @param vehicle pojazd
+     * @param temperatureC temperatura w °C
+     * @param path przebieg z czasami odcinków
+     * @return oś czasu dojazdu
+     */
     private RouteTimeline buildOutboundTimeline(RouteEntity route, Vehicle vehicle, double temperatureC, TimedPath path) {
         double capacityKWh = vehicle.getBatteryCapacityKWh();
         double consumption = batterySimulationService.getConsumption(vehicle, temperatureC);
@@ -225,7 +329,16 @@ public class RouteTrackingService {
         return new RouteTimeline(capacityKWh, segments);
     }
 
-    // Zwraca energię potrzebną do następnego postoju albo na dojazd i powrót
+    /**
+     * Zwraca energię potrzebną do następnego postoju albo na dojazd i powrót.
+     *
+     * @param path przebieg z czasami odcinków
+     * @param leg numer odcinka
+     * @param stopCount liczba postojów
+     * @param route trasa
+     * @param consumption zużycie w kWh/km
+     * @return energia w kWh
+     */
     private static double energyToNextPoint(TimedPath path, int leg, int stopCount, RouteEntity route, double consumption) {
         if (leg + 1 < stopCount) {
             return path.legKm().get(leg + 1) * consumption * path.legSpeedFactors().get(leg + 1);
@@ -241,13 +354,25 @@ public class RouteTrackingService {
         return toDestinationKWh + returnKm * consumption * path.averageSpeedFactor();
     }
 
-    // Tworzy generator zdarzeń zależny od numeru trasy
+    /**
+     * Tworzy generator zdarzeń zależny od numeru trasy.
+     *
+     * @param route trasa
+     * @param salt liczba odróżniająca losowania
+     * @return generator liczb losowych dla trasy
+     */
     private static Random eventRandom(RouteEntity route, long salt) {
         long id = route.getId() != null ? route.getId() : 0;
         return new Random(id * 1_000_003L + salt);
     }
 
-    // Losuje opóźnienie przez korek
+    /**
+     * Losuje opóźnienie przez korek.
+     *
+     * @param events generator zdarzeń
+     * @param driveSeconds czas jazdy w sekundach
+     * @return opóźnienie w sekundach
+     */
     private double trafficDelay(Random events, double driveSeconds) {
         double roll = events.nextDouble();
         double length = events.nextDouble();
@@ -257,7 +382,12 @@ public class RouteTrackingService {
         return driveSeconds * (TRAFFIC_MIN_DELAY + length * (TRAFFIC_MAX_DELAY - TRAFFIC_MIN_DELAY));
     }
 
-    // Losuje czas oczekiwania na zajętą ładowarkę
+    /**
+     * Losuje czas oczekiwania na zajętą ładowarkę.
+     *
+     * @param events generator zdarzeń
+     * @return czas czekania w sekundach
+     */
     private double busyChargerWait(Random events) {
         double roll = events.nextDouble();
         double length = events.nextDouble();
@@ -267,12 +397,24 @@ public class RouteTrackingService {
         return (BUSY_CHARGER_MIN_MINUTES + length * (BUSY_CHARGER_MAX_MINUTES - BUSY_CHARGER_MIN_MINUTES)) * 60;
     }
 
-    // Zwraca opis korka
+    /**
+     * Zwraca opis korka.
+     *
+     * @param delaySeconds opóźnienie w sekundach
+     * @return opis korka
+     */
     private static String trafficNote(double delaySeconds) {
         return delaySeconds > 0 ? String.format(Locale.forLanguageTag("pl"), "Korek: +%.0f min", delaySeconds / 60) : null;
     }
 
-    // Zwraca punkty dojazdu: start, postoje i cel
+    /**
+     * Zwraca punkty dojazdu: start, postoje i cel.
+     *
+     * @param route trasa
+     * @param originLon długość geograficzna punktu startu
+     * @param originLat szerokość geograficzna punktu startu
+     * @return punkty trasy [długość, szerokość]
+     */
     private List<double[]> outboundPoints(RouteEntity route, double originLon, double originLat) {
         List<double[]> points = new ArrayList<>();
         points.add(new double[]{originLon, originLat});
@@ -281,7 +423,13 @@ public class RouteTrackingService {
         return points;
     }
 
-    // Pobiera przebieg trasy z OSRM, przy błędzie zwraca pusty wynik
+    /**
+     * Pobiera przebieg trasy z OSRM, przy błędzie zwraca pusty wynik.
+     *
+     * @param route trasa
+     * @param points punkty trasy [długość, szerokość]
+     * @return przebieg z czasami albo pusty wynik
+     */
     private Optional<TimedPath> fetchTimedPath(RouteEntity route, List<double[]> points) {
         try {
             return Optional.of(toTimedPath(routeService.getTimedRouteThroughPoints(points)));
@@ -291,7 +439,12 @@ public class RouteTrackingService {
         }
     }
 
-    // Zamienia trasę z OSRM na przebieg z czasami i danymi odcinków
+    /**
+     * Zamienia trasę z OSRM na przebieg z czasami i danymi odcinków.
+     *
+     * @param osrmRoute trasa z OSRM
+     * @return przebieg z czasami odcinków
+     */
     private TimedPath toTimedPath(RouteResponseDto.Route osrmRoute) {
         List<List<Double>> coordinates = osrmRoute.getGeometry().getCoordinates();
         List<RouteResponseDto.Leg> legs = osrmRoute.getLegs() != null ? osrmRoute.getLegs() : List.of();
@@ -347,7 +500,12 @@ public class RouteTrackingService {
         return new TimedPath(points, legSeconds, legKm, legFactors);
     }
 
-    // Zwraca mnożnik prędkości odcinka
+    /**
+     * Zwraca mnożnik prędkości odcinka.
+     *
+     * @param leg odcinek trasy z OSRM
+     * @return mnożnik zużycia
+     */
     private static double legSpeedFactor(RouteResponseDto.Leg leg) {
         RouteResponseDto.Route single = new RouteResponseDto.Route();
         single.setDistance(leg.getDistance());
@@ -356,13 +514,24 @@ public class RouteTrackingService {
         return BatterySimulationService.getRouteSpeedFactor(single);
     }
 
-    // Zwraca długość fragmentu przebiegu w km
+    /**
+     * Zwraca długość fragmentu przebiegu w km.
+     *
+     * @param coordinates punkty [długość, szerokość]
+     * @param i numer punktu
+     * @return odległość do następnego punktu w km
+     */
     private static double stepKm(List<List<Double>> coordinates, int i) {
         return haversineKm(coordinates.get(i - 1).get(0), coordinates.get(i - 1).get(1),
                 coordinates.get(i).get(0), coordinates.get(i).get(1));
     }
 
-    // Zapisuje przebieg trasy w trasie
+    /**
+     * Zapisuje przebieg trasy w trasie.
+     *
+     * @param route trasa
+     * @param path przebieg z czasami odcinków
+     */
     private void storePath(RouteEntity route, TimedPath path) {
         route.setPathGeometry(path.points().stream()
                 .map(point -> String.format(Locale.US, "%.6f,%.6f,%.1f", point[0], point[1], point[2]))
@@ -370,7 +539,12 @@ public class RouteTrackingService {
         route.setPlannedDurationSeconds(path.totalSeconds());
     }
 
-    // Zapisuje oś czasu jako JSON
+    /**
+     * Zapisuje oś czasu jako JSON.
+     *
+     * @param route trasa
+     * @param timeline oś czasu
+     */
     private void saveTimeline(RouteEntity route, RouteTimeline timeline) {
         try {
             route.setTimeline(objectMapper.writeValueAsString(timeline));
@@ -379,7 +553,12 @@ public class RouteTrackingService {
         }
     }
 
-    // Odczytuje oś czasu z JSON
+    /**
+     * Odczytuje oś czasu z JSON.
+     *
+     * @param route trasa
+     * @return oś czasu albo pusty wynik
+     */
     private Optional<RouteTimeline> readTimeline(RouteEntity route) {
         if (route.getTimeline() == null) {
             return Optional.empty();
@@ -392,14 +571,25 @@ public class RouteTrackingService {
         }
     }
 
-    // Zwraca pozycję, przebieg i etapy trasy dla kierowcy
+    /**
+     * Zwraca pozycję, przebieg i etapy trasy dla kierowcy.
+     *
+     * @param route trasa
+     * @param now chwila odczytu
+     * @return trasa, pozycja i oś czasu albo pusty wynik
+     */
     public Optional<RouteTracking> getTracking(RouteEntity route, LocalDateTime now) {
         List<TimelineStep> steps = readTimeline(route).map(this::toSteps).orElse(List.of());
         return getPosition(route, now).map(position -> new RouteTracking(position,
                 parseLine(route.getPathGeometry()).stream().map(point -> new double[]{point[1], point[0]}).toList(), steps));
     }
 
-    // Zamienia oś czasu na listę etapów
+    /**
+     * Zamienia oś czasu na listę etapów.
+     *
+     * @param timeline oś czasu
+     * @return kroki dla panelu kierowcy
+     */
     private List<TimelineStep> toSteps(RouteTimeline timeline) {
         return timeline.segments().stream()
                 .map(segment -> new TimelineStep(segment.type(),
@@ -411,7 +601,13 @@ public class RouteTrackingService {
                 .toList();
     }
 
-    // Zwraca symulowaną pozycję pojazdu w danej chwili
+    /**
+     * Zwraca symulowaną pozycję pojazdu w danej chwili.
+     *
+     * @param route trasa
+     * @param now chwila odczytu
+     * @return pozycja albo pusty wynik
+     */
     public Optional<SimulatedPosition> getPosition(RouteEntity route, LocalDateTime now) {
         if (route.getStartedAt() == null || route.getPathGeometry() == null
                 || route.getPlannedDurationSeconds() == null || route.getPlannedDurationSeconds() <= 0) {
@@ -431,7 +627,15 @@ public class RouteTrackingService {
                 : legacyOutboundPosition(route, line, kmAlongLine, now));
     }
 
-    // Odczytuje pozycję, fazę, baterię i ETA z osi czasu
+    /**
+     * Odczytuje pozycję, fazę, baterię i ETA z osi czasu.
+     *
+     * @param route trasa
+     * @param timeline oś czasu
+     * @param line punkty przebiegu [długość, szerokość, sekunda]
+     * @param now chwila odczytu
+     * @return pozycja
+     */
     private SimulatedPosition timelinePosition(RouteEntity route, RouteTimeline timeline, List<double[]> line, LocalDateTime now) {
         double time = clock.simulatedSeconds(route.getStartedAt(), now);
         double pathTotal = line.get(line.size() - 1)[2];
@@ -484,7 +688,13 @@ public class RouteTrackingService {
         return new SimulatedPosition(route.getId(), end[1], end[0], Phase.NA_MIEJSCU, 100, null, null, null, null);
     }
 
-    // Zwraca, jaka część odcinka już minęła
+    /**
+     * Zwraca, jaka część odcinka już minęła.
+     *
+     * @param segment odcinek osi czasu
+     * @param time czas symulacji w sekundach
+     * @return ukończona część odcinka (0–1)
+     */
     private static double fraction(Segment segment, double time) {
         if (segment.endSec() == null || segment.endSec() <= segment.startSec()) {
             return 0;
@@ -492,12 +702,24 @@ public class RouteTrackingService {
         return Math.clamp((time - segment.startSec()) / (segment.endSec() - segment.startSec()), 0.0, 1.0);
     }
 
-    // Zwraca energię w danym miejscu odcinka
+    /**
+     * Zwraca energię w danym miejscu odcinka.
+     *
+     * @param segment odcinek osi czasu
+     * @param fraction ukończona część odcinka (0–1)
+     * @return energia w kWh
+     */
     private static double energyAt(Segment segment, double fraction) {
         return segment.startEnergyKWh() + (segment.endEnergyKWh() - segment.startEnergyKWh()) * fraction;
     }
 
-    // Zwraca punkt przebiegu po danym czasie jazdy
+    /**
+     * Zwraca punkt przebiegu po danym czasie jazdy.
+     *
+     * @param line punkty przebiegu [długość, szerokość, sekunda]
+     * @param pathTime sekunda jazdy
+     * @return punkt [długość, szerokość]
+     */
     private static double[] pointAtTime(List<double[]> line, double pathTime) {
         for (int i = 1; i < line.size(); i++) {
             double[] to = line.get(i);
@@ -511,7 +733,15 @@ public class RouteTrackingService {
         return line.get(line.size() - 1);
     }
 
-    // Zwraca pozycję w dojeździe dla tras bez osi czasu
+    /**
+     * Zwraca pozycję w dojeździe dla tras bez osi czasu.
+     *
+     * @param route trasa
+     * @param line punkty przebiegu [długość, szerokość, sekunda]
+     * @param kmAlongLine kilometr trasy dla każdego punktu
+     * @param now chwila odczytu
+     * @return pozycja w drodze do celu
+     */
     private SimulatedPosition legacyOutboundPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, LocalDateTime now) {
         double duration = route.getPlannedDurationSeconds();
         double totalKm = kmAlongLine[kmAlongLine.length - 1];
@@ -540,7 +770,15 @@ public class RouteTrackingService {
                 : legacyPosition(route, line, kmAlongLine, fraction, Phase.DO_CELU, null, eta);
     }
 
-    // Zwraca pozycję w powrocie dla tras bez osi czasu
+    /**
+     * Zwraca pozycję w powrocie dla tras bez osi czasu.
+     *
+     * @param route trasa
+     * @param line punkty przebiegu [długość, szerokość, sekunda]
+     * @param kmAlongLine kilometr trasy dla każdego punktu
+     * @param now chwila odczytu
+     * @return pozycja w drodze do bazy
+     */
     private SimulatedPosition legacyReturnPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, LocalDateTime now) {
         double fraction = clock.simulatedSeconds(route.getArrivedAt(), now) / route.getPlannedDurationSeconds();
         return fraction >= 1
@@ -549,7 +787,18 @@ public class RouteTrackingService {
                         clock.realTimeAfter(route.getArrivedAt(), route.getPlannedDurationSeconds()));
     }
 
-    // Tworzy pozycję w danym miejscu przebiegu
+    /**
+     * Tworzy pozycję w danym miejscu przebiegu.
+     *
+     * @param route trasa
+     * @param line punkty przebiegu [długość, szerokość]
+     * @param kmAlongLine kilometr trasy dla każdego punktu
+     * @param fraction ukończona część trasy (0–1)
+     * @param phase etap przejazdu
+     * @param stationName nazwa stacji albo null
+     * @param eta przewidywany koniec etapu
+     * @return pozycja
+     */
     private SimulatedPosition legacyPosition(RouteEntity route, List<double[]> line, double[] kmAlongLine, double fraction,
                                              Phase phase, String stationName, LocalDateTime eta) {
         double[] point = pointAtFraction(line, kmAlongLine, fraction);
@@ -557,7 +806,14 @@ public class RouteTrackingService {
                 eta, null, null);
     }
 
-    // Zwraca punkt przebiegu w danej części dystansu
+    /**
+     * Zwraca punkt przebiegu w danej części dystansu.
+     *
+     * @param line punkty przebiegu [długość, szerokość]
+     * @param kmAlongLine kilometr trasy dla każdego punktu
+     * @param fraction ukończona część trasy (0–1)
+     * @return punkt [długość, szerokość]
+     */
     private double[] pointAtFraction(List<double[]> line, double[] kmAlongLine, double fraction) {
         double targetKm = fraction * kmAlongLine[kmAlongLine.length - 1];
         for (int i = 1; i < line.size(); i++) {
@@ -572,7 +828,14 @@ public class RouteTrackingService {
         return line.get(line.size() - 1);
     }
 
-    // Zwraca indeks punktu przebiegu najbliższego współrzędnym
+    /**
+     * Zwraca indeks punktu przebiegu najbliższego współrzędnym.
+     *
+     * @param line punkty przebiegu [długość, szerokość]
+     * @param lon długość geograficzna
+     * @param lat szerokość geograficzna
+     * @return numer najbliższego punktu
+     */
     private int nearestIndex(List<double[]> line, double lon, double lat) {
         int nearest = 0;
         double nearestKm = Double.MAX_VALUE;
@@ -586,7 +849,12 @@ public class RouteTrackingService {
         return nearest;
     }
 
-    // Zwraca odległość od startu dla każdego punktu przebiegu
+    /**
+     * Zwraca odległość od startu dla każdego punktu przebiegu.
+     *
+     * @param line punkty przebiegu [długość, szerokość]
+     * @return kilometr trasy dla każdego punktu
+     */
     private double[] cumulativeKm(List<double[]> line) {
         double[] km = new double[line.size()];
         for (int i = 1; i < line.size(); i++) {
@@ -595,7 +863,12 @@ public class RouteTrackingService {
         return km;
     }
 
-    // Odczytuje punkty przebiegu z tekstu
+    /**
+     * Odczytuje punkty przebiegu z tekstu.
+     *
+     * @param geometry zapisany przebieg trasy
+     * @return punkty przebiegu
+     */
     private List<double[]> parseLine(String geometry) {
         return Arrays.stream(geometry.split(";"))
                 .map(point -> Arrays.stream(point.split(",")).mapToDouble(Double::parseDouble).toArray())

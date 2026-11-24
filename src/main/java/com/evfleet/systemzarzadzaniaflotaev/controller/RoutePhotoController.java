@@ -17,17 +17,29 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Endpointy zdjęć kierowców z tras (/api/routes). */
 @RestController
 @RequestMapping("/api/routes")
 @RequiredArgsConstructor
 public class RoutePhotoController {
 
+    /** Maksymalny rozmiar zdjęcia w bajtach. */
     private static final long MAX_PHOTO_BYTES = 10L * 1024 * 1024;
 
+    /** Repozytorium zdjęć. */
     private final RoutePhotoRepository photoRepository;
+    /** Repozytorium tras. */
     private final RouteEntityRepository routeRepository;
 
-    // Zapisuje zdjęcie kierowcy przy odbiorze albo zwrocie pojazdu
+    /**
+     * Zapisuje zdjęcie kierowcy przy odbiorze albo zwrocie pojazdu.
+     *
+     * @param id ID trasy
+     * @param type typ zdjęcia: ODBIOR albo ZWROT
+     * @param file plik zdjęcia
+     * @return dane zapisanego zdjęcia albo komunikat błędu
+     * @throws IOException gdy nie da się odczytać pliku
+     */
     @PostMapping(value = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('DRIVER')")
     @Transactional
@@ -61,14 +73,24 @@ public class RoutePhotoController {
         return ResponseEntity.ok(new RoutePhotoRepository.PhotoInfo(photo.getId(), photo.getType(), photo.getCreatedAt()));
     }
 
-    // Zwraca listę zdjęć trasy
+    /**
+     * Zwraca listę zdjęć trasy.
+     *
+     * @param id ID trasy
+     * @return dane zdjęć trasy
+     */
     @GetMapping("/{id}/photos")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<RoutePhotoRepository.PhotoInfo>> getPhotos(@PathVariable Long id) {
         return ResponseEntity.ok(photoRepository.findInfoByRouteId(id));
     }
 
-    // Zwraca plik zdjęcia
+    /**
+     * Zwraca plik zdjęcia.
+     *
+     * @param photoId ID zdjęcia
+     * @return plik zdjęcia albo 404
+     */
     @GetMapping("/photos/{photoId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<byte[]> getPhotoFile(@PathVariable Long photoId) {
@@ -79,7 +101,13 @@ public class RoutePhotoController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Sprawdza, czy zdjęcie pasuje do etapu trasy
+    /**
+     * Sprawdza, czy zdjęcie pasuje do etapu trasy.
+     *
+     * @param type typ zdjęcia
+     * @param status status trasy
+     * @return true, jeśli zdjęcie można dodać
+     */
     private static boolean isAllowedForStatus(String type, String status) {
         if (RoutePhoto.TYPE_PICKUP.equals(type)) {
             return RouteEntity.STATUS_ASSIGNED.equals(status) || RouteEntity.STATUS_IN_PROGRESS.equals(status);

@@ -1,3 +1,5 @@
+/** @module components/dashboard/DriversView */
+
 import { useEffect, useRef, useState } from 'react';
 import {
     Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem,
@@ -17,13 +19,28 @@ import RoutePlanDetails from './RoutePlanDetails';
 const NO_BASE_LABEL = 'Bez przypisanej bazy';
 const MAX_MESSAGE_LENGTH = 900;
 
-// Zwraca godzinę w formacie HH:MM
+/**
+ * Zwraca godzinę w formacie HH:MM.
+ *
+ * @param value data i godzina
+ * @returns godzina HH:MM
+ */
 const formatTime = (value) => new Date(value).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
-// Zwraca imię i nazwisko kierowcy
+/**
+ * Zwraca imię i nazwisko kierowcy.
+ *
+ * @param driver kierowca
+ * @returns imię i nazwisko albo e-mail
+ */
 const getDriverName = (driver) => (driver.firstName ? `${driver.firstName} ${driver.lastName}` : driver.email);
 
-// Przesuwa mapę do wskazanej pozycji
+/**
+ * Przesuwa mapę do wskazanej pozycji.
+ *
+ * @param props właściwości komponentu
+ * @param props.target punkt do pokazania
+ */
 function MapFocus({ target }) {
     const map = useMap();
     useEffect(() => {
@@ -32,7 +49,21 @@ function MapFocus({ target }) {
     return null;
 }
 
-// Okno planowania i zlecania trasy kierowcy
+/**
+ * Okno planowania i zlecania trasy kierowcy.
+ *
+ * @param props właściwości komponentu
+ * @param props.driver kierowca
+ * @param props.defaultBase domyślna baza
+ * @param props.bases bazy floty
+ * @param props.routeResult wyznaczona trasa
+ * @param props.message komunikat
+ * @param props.loading czy trwa wczytywanie
+ * @param props.onPlanRoute planuje trasę
+ * @param props.onAssignRoute zleca trasę
+ * @param props.onClose zamyka okno
+ * @param props.onAssigned wywoływana po zleceniu
+ */
 function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, loading, onPlanRoute, onAssignRoute, onClose, onAssigned }) {
     const [startBase, setStartBase] = useState(defaultBase);
     const [cargoType, setCargoType] = useState('');
@@ -41,7 +72,7 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
     const [assigning, setAssigning] = useState(false);
     const [error, setError] = useState('');
 
-    // Planuje trasę
+    /** Planuje trasę. */
     const handlePlan = async () => {
         setError('');
         setPlanned(false);
@@ -49,7 +80,7 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
         setPlanned(true);
     };
 
-    // Zleca trasę kierowcy
+    /** Zleca trasę kierowcy. */
     const handleAssign = async () => {
         setAssigning(true);
         setError('');
@@ -62,7 +93,12 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
         }
     };
 
-    // Zwraca obsługę zmiany pola formularza
+    /**
+     * Zwraca obsługę zmiany pola formularza.
+     *
+     * @param setter funkcja zmieniająca wartość pola
+     * @returns obsługa zmiany pola
+     */
     const updateField = (setter) => (e) => {
         setter(e.target.value);
         setPlanned(false); // Zmiana danych unieważnia wyznaczoną trasę
@@ -108,14 +144,21 @@ function AssignRouteDialog({ driver, defaultBase, bases, routeResult, message, l
     );
 }
 
-// Okno wiadomości do kierowcy
+/**
+ * Okno wiadomości do kierowcy.
+ *
+ * @param props właściwości komponentu
+ * @param props.driver kierowca
+ * @param props.onClose zamyka okno
+ * @param props.onSent wywoływana po wysłaniu
+ */
 function SendMessageDialog({ driver, onClose, onSent }) {
     const [text, setText] = useState('');
     const [important, setImportant] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
 
-    // Wysyła wiadomość
+    /** Wysyła wiadomość. */
     const handleSend = async () => {
         setSending(true);
         setError('');
@@ -162,7 +205,20 @@ function SendMessageDialog({ driver, onClose, onSent }) {
     );
 }
 
-// Lista kierowców z zleceniami i mapą pozycji
+/**
+ * Lista kierowców z zleceniami i mapą pozycji.
+ *
+ * @param props właściwości komponentu
+ * @param props.drivers kierowcy
+ * @param props.bases bazy floty
+ * @param props.activeRoutes aktywne zlecenia
+ * @param props.message komunikat
+ * @param props.loading czy trwa wczytywanie
+ * @param props.routeResult wyznaczona trasa
+ * @param props.onPlanRoute planuje trasę
+ * @param props.onAssignRoute zleca trasę
+ * @param props.carIcon ikona pojazdu
+ */
 export default function DriversView({ drivers, bases, activeRoutes, message, loading, routeResult, onPlanRoute, onAssignRoute, carIcon }) {
     const positions = useDriverPositions();
     const [mapTarget, setMapTarget] = useState(null);
@@ -180,12 +236,21 @@ export default function DriversView({ drivers, bases, activeRoutes, message, loa
     const positionByRoute = new Map(positions.map((position) => [position.routeId, position]));
     const getDriverForRoute = (routeId) => drivers.find((driver) => getRoute(driver)?.id === routeId);
 
-    // Pokazuje pozycję kierowcy na mapie
+    /**
+     * Pokazuje pozycję kierowcy na mapie.
+     *
+     * @param position pozycja kierowcy
+     */
     const showOnMap = (position) => {
         setMapTarget({ ...position });
         mapSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
-    // Zwraca bazę i miasto kierowcy
+    /**
+     * Zwraca bazę i miasto kierowcy.
+     *
+     * @param driver kierowca
+     * @returns baza kierowcy
+     */
     const getBase = (driver) => bases.find((base) => Number(base.id) === Number(driver.baseId));
     const getCity = (driver) => getBase(driver)?.name.replace(/^Baza\s+/i, '') ?? NO_BASE_LABEL;
 

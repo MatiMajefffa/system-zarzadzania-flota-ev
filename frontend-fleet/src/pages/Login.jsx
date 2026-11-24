@@ -1,10 +1,12 @@
+/** @module pages/Login */
+
 import { useState } from 'react';
 import {
     Box, Paper, Typography, TextField, Button, Alert, Link, CircularProgress
 } from '@mui/material';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 
-// Ekran logowania, rejestracji i odzyskiwania ID
+/** Ekran logowania, rejestracji i odzyskiwania ID. */
 const Login = () => {
     const [isRegisterMode, setIsRegisterMode] = useState(false);
     const [isRecoveryMode, setIsRecoveryMode] = useState(false); // Tryb odzyskiwania ID
@@ -23,12 +25,16 @@ const Login = () => {
 
     const [recoveryEmail, setRecoveryEmail] = useState(''); // Email do odzyskiwania ID
 
-    // Zapisuje zmianę pola formularza
+    /**
+     * Zapisuje zmianę pola formularza.
+     *
+     * @param e zdarzenie zmiany pola
+     */
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    // Przełącza logowanie i rejestrację
+    /** Przełącza logowanie i rejestrację. */
     const toggleMode = () => {
         setIsRegisterMode(!isRegisterMode);
         setIsRecoveryMode(false);
@@ -36,7 +42,7 @@ const Login = () => {
         setFormData({ employeeId: '', email: '', password: '', firstname: '', lastname: '', secretCode: '' });
     };
 
-    // Przełącza tryb odzyskiwania ID
+    /** Przełącza tryb odzyskiwania ID. */
     const toggleRecoveryMode = () => {
         setIsRecoveryMode(!isRecoveryMode);
         setIsRegisterMode(false);
@@ -44,7 +50,11 @@ const Login = () => {
         setRecoveryEmail('');
     };
 
-    // Loguje albo rejestruje użytkownika
+    /**
+     * Loguje albo rejestruje użytkownika.
+     *
+     * @param e zdarzenie wysłania formularza
+     */
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -94,7 +104,11 @@ const Login = () => {
         }
     };
 
-    // Wysyła prośbę o ID po adresie e-mail
+    /**
+     * Wysyła prośbę o ID po adresie e-mail.
+     *
+     * @param e zdarzenie wysłania formularza
+     */
     const handleRecoverId = async (e) => {
         e.preventDefault();
         setLoading(true);

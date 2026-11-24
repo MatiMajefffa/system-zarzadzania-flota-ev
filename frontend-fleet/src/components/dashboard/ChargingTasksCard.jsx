@@ -1,16 +1,26 @@
+/** @module components/dashboard/ChargingTasksCard */
+
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Paper, Typography } from '@mui/material';
 import EvStationIcon from '@mui/icons-material/EvStation';
 
-// Zwraca nagłówek z tokenem
+/**
+ * Zwraca nagłówek z tokenem.
+ *
+ * @returns nagłówki HTTP z tokenem JWT
+ */
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-// Karta zadań podłączenia pojazdu do ładowarki dla kierowcy
+/** Karta zadań podłączenia pojazdu do ładowarki dla kierowcy. */
 export default function ChargingTasksCard() {
     const [tasks, setTasks] = useState([]);
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
 
-    // Pobiera zadania kierowcy
+    /**
+     * Pobiera zadania kierowcy.
+     *
+     * @returns zadania kierowcy albo null
+     */
     const loadTasks = useCallback(async () => {
         try {
             const response = await fetch('/api/base-charging/tasks/mine', { headers: authHeaders() });
@@ -30,7 +40,11 @@ export default function ChargingTasksCard() {
         return () => { active = false; clearInterval(intervalId); };
     }, [loadTasks]);
 
-    // Potwierdza podłączenie pojazdu
+    /**
+     * Potwierdza podłączenie pojazdu.
+     *
+     * @param task zadanie podłączenia
+     */
     const handleComplete = async (task) => {
         try {
             const response = await fetch(`/api/base-charging/tasks/${task.id}/complete`, { method: 'POST', headers: authHeaders() });

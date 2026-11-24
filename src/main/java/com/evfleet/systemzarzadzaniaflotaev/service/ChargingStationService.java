@@ -11,25 +11,43 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/** Odczyt stacji ładowania. */
 @Service
 @RequiredArgsConstructor
 public class ChargingStationService {
 
+    /** Repozytorium stacji. */
     private final ChargingStationRepository stationRepository;
 
-    // Zwraca wszystkie stacje
+    /**
+     * Zwraca wszystkie stacje.
+     *
+     * @return wszystkie stacje
+     */
     public List<ChargingStationDto> getAllStations() {
         return stationRepository.findAll().stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
-    // Zwraca stację po ID
+    /**
+     * Zwraca stację po ID.
+     *
+     * @param id ID stacji
+     * @return stacja albo pusty wynik
+     */
     public Optional<ChargingStationDto> getStationById(Long id) {
         return stationRepository.findById(id).map(this::convertToDto);
     }
 
-    // Zwraca stacje w promieniu od punktu
+    /**
+     * Zwraca stacje w promieniu od punktu.
+     *
+     * @param latitude szerokość geograficzna
+     * @param longitude długość geograficzna
+     * @param radiusKm promień w km
+     * @return stacje w promieniu
+     */
     public List<ChargingStationDto> getStationsNearby(Double latitude, Double longitude, Double radiusKm) {
         Double radiusInMeters = radiusKm * 1000.0;
         return stationRepository.findStationsWithinRadius(latitude, longitude, radiusInMeters).stream()
@@ -37,7 +55,12 @@ public class ChargingStationService {
                 .collect(Collectors.toList());
     }
 
-    // Zamienia stację na DTO
+    /**
+     * Zamienia stację na DTO.
+     *
+     * @param station stacja
+     * @return stacja dla frontendu
+     */
     private ChargingStationDto convertToDto(ChargingStation station) {
         ChargingStationDto dto = new ChargingStationDto();
         dto.setId(station.getId());
@@ -58,7 +81,12 @@ public class ChargingStationService {
         return dto;
     }
 
-    // Zwraca źródło danych stacji
+    /**
+     * Zwraca źródło danych stacji.
+     *
+     * @param externalId zewnętrzne ID stacji
+     * @return nazwa źródła danych
+     */
     private static String sourceOf(String externalId) {
         if (externalId == null) return "TEST";
         if (externalId.startsWith(ChargingStation.EIPA_PREFIX)) return "EIPA";

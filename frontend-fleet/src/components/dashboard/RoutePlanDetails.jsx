@@ -1,7 +1,14 @@
+/** @module components/dashboard/RoutePlanDetails */
+
 import { Alert, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { formatChargingStop, formatMinutes, formatPln } from './routeFormat';
 
-// Szczegóły zaplanowanej trasy: czas, koszt, postoje i porównanie pojazdów
+/**
+ * Szczegóły zaplanowanej trasy: czas, koszt, postoje i porównanie pojazdów.
+ *
+ * @param props właściwości komponentu
+ * @param props.route zaplanowana trasa
+ */
 export default function RoutePlanDetails({ route }) {
     const stops = route.chargingStops ?? [];
     const cost = route.cost;

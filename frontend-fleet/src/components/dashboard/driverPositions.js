@@ -1,6 +1,13 @@
+/** @module components/dashboard/driverPositions */
+
 import { useEffect, useState } from 'react';
 
-// Zwraca opis fazy przejazdu z bieżącym zdarzeniem
+/**
+ * Zwraca opis fazy przejazdu z bieżącym zdarzeniem.
+ *
+ * @param position pozycja kierowcy
+ * @returns nazwa etapu przejazdu
+ */
 export const getPhaseLabel = (position) => {
     const label = {
         DO_CELU: 'W drodze do celu',
@@ -14,12 +21,16 @@ export const getPhaseLabel = (position) => {
     return position.note ? `${label} (${position.note})` : label;
 };
 
-// Pobiera pozycje kierowców co 5 s
+/**
+ * Pobiera pozycje kierowców co 5 s.
+ *
+ * @returns pozycje kierowców w trasie
+ */
 export function useDriverPositions() {
     const [positions, setPositions] = useState([]);
 
     useEffect(() => {
-        // Pobiera pozycje kierowców z serwera
+        /** Pobiera pozycje kierowców z serwera. */
         const fetchPositions = async () => {
             try {
                 const response = await fetch('/api/routes/positions', {

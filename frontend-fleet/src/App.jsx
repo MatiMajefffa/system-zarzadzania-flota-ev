@@ -1,8 +1,10 @@
+/** @module App */
+
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import './App.css';
 
-// Pokazuje logowanie albo panel główny
+/** Pokazuje logowanie albo panel główny. */
 export default function App() {
   const path = window.location.pathname;
   const token = localStorage.getItem('token');

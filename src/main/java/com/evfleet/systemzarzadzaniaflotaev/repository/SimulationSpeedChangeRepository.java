@@ -6,9 +6,14 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/** Repozytorium historii zmian prędkości symulacji. */
 @Repository
 public interface SimulationSpeedChangeRepository extends JpaRepository<SimulationSpeedChange, Long> {
 
-    // Zwraca historię zmian przyspieszenia
+    /**
+     * Zwraca historię zmian przyspieszenia.
+     *
+     * @return zmiany od najstarszej
+     */
     List<SimulationSpeedChange> findAllByOrderByChangedAtAsc();
 }

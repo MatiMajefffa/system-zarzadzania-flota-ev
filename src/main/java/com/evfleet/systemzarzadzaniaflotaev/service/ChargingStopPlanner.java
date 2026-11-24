@@ -11,28 +11,64 @@ import java.util.Optional;
 
 import static com.evfleet.systemzarzadzaniaflotaev.service.GeoDistance.haversineKm;
 
-// Dobiera postoje ładowania na trasie
+/** Dobiera postoje ładowania na trasie. */
 @Component
 @RequiredArgsConstructor
 public class ChargingStopPlanner {
 
+    /** Model kosztów trasy. */
     private final RouteCostModel costModel;
 
-    // Zaplanowany postój ładowania
+    /**
+     * Zaplanowany postój ładowania.
+     *
+     * @param station stacja
+     * @param distanceFromStartKm odległość od startu w km
+     * @param chargeKWh doładowana energia w kWh
+     * @param chargingMinutes czas ładowania w minutach
+     * @param chargingPowerKW moc ładowania w kW
+     * @param arrivalSocPercent stan baterii przy dojeździe w %
+     * @param targetSocPercent stan baterii po ładowaniu w %
+     * @param pricePerKWh cena za kWh
+     * @param costPln koszt ładowania w zł
+     */
     public record PlannedStop(ChargingStation station, double distanceFromStartKm, double chargeKWh, double chargingMinutes,
                               double chargingPowerKW, double arrivalSocPercent, double targetSocPercent,
                               double pricePerKWh, double costPln) {
     }
 
-    // Stacja rozważana jako postój
+    /**
+     * Stacja rozważana jako postój.
+     *
+     * @param station stacja
+     * @param distanceFromStartKm odległość od startu w km
+     * @param offsetKm odległość od trasy w km
+     * @param power moc ładowania w kW
+     */
     private record Candidate(ChargingStation station, double distanceFromStartKm, double offsetKm, double power) {
     }
 
-    // Wariant postojów z oceną kosztu
+    /**
+     * Wariant postojów z oceną kosztu.
+     *
+     * @param stops postoje
+     * @param score ocena (koszt i czas)
+     */
     private record Option(List<PlannedStop> stops, double score) {
     }
 
-    // Wybiera najtańsze postoje (najwyżej dwa) pozwalające przejechać trasę tam i z powrotem
+    /**
+     * Wybiera najtańsze postoje (najwyżej dwa) pozwalające przejechać trasę tam i z powrotem.
+     *
+     * @param routeLine punkty trasy [długość, szerokość]
+     * @param stations stacje w pobliżu trasy
+     * @param startEnergyKWh energia na starcie w kWh
+     * @param capacityKWh pojemność baterii w kWh
+     * @param consumption zużycie energii w kWh/km
+     * @param reserveKWh rezerwa energii w kWh
+     * @param vehicleMaxPowerKW maksymalna moc ładowania pojazdu w kW
+     * @return postoje na ładowanie albo pusty wynik, gdy trasa jest niemożliwa
+     */
     public Optional<List<PlannedStop>> plan(List<List<Double>> routeLine, List<ChargingStation> stations,
                                             double startEnergyKWh, double capacityKWh, double consumption, double reserveKWh,
                                             double vehicleMaxPowerKW) {
@@ -79,7 +115,17 @@ public class ChargingStopPlanner {
         return Optional.ofNullable(bestPair).map(Option::stops);
     }
 
-    // Liczy koszt wariantu: energia, czas ładowania i zjazd z trasy
+    /**
+     * Liczy koszt wariantu: energia, czas ładowania i zjazd z trasy.
+     *
+     * @param candidates stacje do sprawdzenia
+     * @param roundTripKm dystans tam i z powrotem w km
+     * @param startEnergyKWh energia na starcie w kWh
+     * @param capacityKWh pojemność baterii w kWh
+     * @param consumption zużycie energii w kWh/km
+     * @param reserveKWh rezerwa energii w kWh
+     * @return wariant postojów albo null
+     */
     private Option evaluate(List<Candidate> candidates, double roundTripKm, double startEnergyKWh,
                             double capacityKWh, double consumption, double reserveKWh) {
         List<PlannedStop> stops = withCharging(candidates, roundTripKm, startEnergyKWh, capacityKWh, consumption, reserveKWh);
@@ -92,7 +138,17 @@ public class ChargingStopPlanner {
         return new Option(stops, score);
     }
 
-    // Wylicza ładowanie na postojach tylko do poziomu potrzebnego na dalszą drogę
+    /**
+     * Wylicza ładowanie na postojach tylko do poziomu potrzebnego na dalszą drogę.
+     *
+     * @param stops wybrane stacje
+     * @param roundTripKm dystans tam i z powrotem w km
+     * @param startEnergyKWh energia na starcie w kWh
+     * @param capacityKWh pojemność baterii w kWh
+     * @param consumption zużycie energii w kWh/km
+     * @param reserveKWh rezerwa energii w kWh
+     * @return postoje z ilością ładowania
+     */
     private List<PlannedStop> withCharging(List<Candidate> stops, double roundTripKm, double startEnergyKWh,
                                            double capacityKWh, double consumption, double reserveKWh) {
         List<PlannedStop> planned = new ArrayList<>();
@@ -118,7 +174,15 @@ public class ChargingStopPlanner {
         return planned;
     }
 
-    // Przypisuje stacji miejsce na trasie i moc ładowania
+    /**
+     * Przypisuje stacji miejsce na trasie i moc ładowania.
+     *
+     * @param station stacja
+     * @param routeLine punkty trasy [długość, szerokość]
+     * @param kmAlongRoute kilometr trasy dla każdego punktu
+     * @param vehicleMaxPowerKW maksymalna moc ładowania pojazdu w kW
+     * @return kandydat na postój
+     */
     private Candidate toCandidate(ChargingStation station, List<List<Double>> routeLine, double[] kmAlongRoute,
                                   double vehicleMaxPowerKW) {
         double stationLon = station.getLocation().getX();
@@ -137,7 +201,12 @@ public class ChargingStopPlanner {
                 BatterySimulationService.getEffectiveChargingPowerKW(station.getPowerKW(), vehicleMaxPowerKW));
     }
 
-    // Zwraca odległość od startu dla każdego punktu trasy
+    /**
+     * Zwraca odległość od startu dla każdego punktu trasy.
+     *
+     * @param routeLine punkty trasy [długość, szerokość]
+     * @return kilometr trasy dla każdego punktu
+     */
     private double[] cumulativeKm(List<List<Double>> routeLine) {
         double[] km = new double[routeLine.size()];
         for (int i = 1; i < routeLine.size(); i++) {

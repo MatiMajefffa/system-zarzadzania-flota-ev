@@ -21,25 +21,41 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Zarządzanie pojazdami. */
 @Service
 @RequiredArgsConstructor
 public class VehicleService {
 
+    /** Repozytorium pojazdów. */
     private final VehicleRepository vehicleRepository;
+    /** Repozytorium tras. */
     private final RouteEntityRepository routeRepository;
+    /** Serwis symulacji baterii. */
     private final BatterySimulationService batterySimulationService;
+    /** Repozytorium zgłoszeń. */
     private final ReportRepository reportRepository;
+    /** Repozytorium użytkowników. */
     private final UserRepository userRepository;
+    /** Serwis ładowania w bazach. */
     private final BaseChargingService baseChargingService;
 
-    // Zwraca wszystkie pojazdy
+    /**
+     * Zwraca wszystkie pojazdy.
+     *
+     * @return lista pojazdów
+     */
     public List<VehicleDto> getAllVehicles() {
         return vehicleRepository.findAll().stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
 
-    // Zapisuje pojazd, jeśli numer rejestracyjny jest wolny
+    /**
+     * Zapisuje pojazd, jeśli numer rejestracyjny jest wolny.
+     *
+     * @param vehicleDto dane pojazdu
+     * @return zapisany pojazd
+     */
     public VehicleDto saveVehicle(VehicleDto vehicleDto) {
         if (vehicleDto.getId() == null && vehicleRepository.existsByRegistrationNumber(vehicleDto.getRegistrationNumber())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Pojazd o takim numerze rejestracyjnym już istnieje.");
@@ -50,13 +66,22 @@ public class VehicleService {
         return convertToDto(savedVehicle);
     }
 
-    // Usuwa pojazd
+    /**
+     * Usuwa pojazd.
+     *
+     * @param id ID pojazdu
+     */
     public void deleteVehicle(Long id) {
         vehicleRepository.deleteById(id);
     }
 
 
-    // Blokuje lub odblokowuje pojazd
+    /**
+     * Blokuje lub odblokowuje pojazd.
+     *
+     * @param id ID pojazdu
+     * @return pojazd ze zmienioną blokadą
+     */
     public VehicleDto toggleBlockVehicle(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Nie znaleziono pojazdu o ID: " + id));
@@ -69,7 +94,12 @@ public class VehicleService {
         return convertToDto(updatedVehicle);
     }
 
-    // Zwraca szczegóły pojazdu, jego trasy i zgłoszenia
+    /**
+     * Zwraca szczegóły pojazdu, jego trasy i zgłoszenia.
+     *
+     * @param id ID pojazdu
+     * @return szczegóły pojazdu
+     */
     @Transactional(readOnly = true)
     public VehicleDetailsDto getVehicleDetails(Long id) {
         Vehicle vehicle = vehicleRepository.findById(id)
@@ -93,7 +123,13 @@ public class VehicleService {
                 reports);
     }
 
-    // Zwraca podsumowanie ostatniej trasy pojazdu o danych statusach
+    /**
+     * Zwraca podsumowanie ostatniej trasy pojazdu o danych statusach.
+     *
+     * @param vehicleId ID pojazdu
+     * @param statuses szukane statusy tras
+     * @return podsumowanie trasy albo null
+     */
     private VehicleDetailsDto.RouteSummary findRouteSummary(Long vehicleId, List<String> statuses) {
         return routeRepository.findTopByVehicleIdAndStatusInOrderByIdDesc(vehicleId, statuses)
                 .map(route -> new VehicleDetailsDto.RouteSummary(route.getId(), route.getStartAddress(), route.getEndAddress(), getDriverName(route.getEmployeeId()),
@@ -102,7 +138,12 @@ public class VehicleService {
                 .orElse(null);
     }
 
-    // Zwraca imię i nazwisko kierowcy
+    /**
+     * Zwraca imię i nazwisko kierowcy.
+     *
+     * @param employeeId ID kierowcy
+     * @return imię i nazwisko albo ID
+     */
     private String getDriverName(String employeeId) {
         try {
             return userRepository.findById(Long.valueOf(employeeId))
@@ -113,7 +154,14 @@ public class VehicleService {
         }
     }
 
-    // Zmienia typ i status pojazdu, który nie jest w użyciu
+    /**
+     * Zmienia typ i status pojazdu, który nie jest w użyciu.
+     *
+     * @param id ID pojazdu
+     * @param vehicleType nowy typ
+     * @param status nowy status
+     * @return zmieniony pojazd
+     */
     @Transactional
     public VehicleDto updateVehicleSettings(Long id, VehicleType vehicleType, VehicleStatus status) {
         if (vehicleType == null || (status != VehicleStatus.DOSTEPNY && status != VehicleStatus.SERWIS)) {
@@ -134,14 +182,24 @@ public class VehicleService {
         return convertToDto(vehicleRepository.save(vehicle));
     }
 
-    // Uruchamia ładowanie w bazie albo dodaje pojazd do kolejki
+    /**
+     * Uruchamia ładowanie w bazie albo dodaje pojazd do kolejki.
+     *
+     * @param id ID pojazdu
+     * @return pojazd po rozpoczęciu ładowania
+     */
     @Transactional
     public VehicleDto startCharging(Long id) {
         return convertToDto(baseChargingService.startManualCharging(id));
     }
 
 
-    // Zamienia pojazd na DTO
+    /**
+     * Zamienia pojazd na DTO.
+     *
+     * @param vehicle pojazd
+     * @return pojazd dla frontendu
+     */
     private VehicleDto convertToDto(Vehicle vehicle) {
         VehicleDto dto = new VehicleDto();
         dto.setId(vehicle.getId());
@@ -160,7 +218,12 @@ public class VehicleService {
         return dto;
     }
 
-    // Zamienia DTO na pojazd
+    /**
+     * Zamienia DTO na pojazd.
+     *
+     * @param dto dane pojazdu
+     * @return encja pojazdu
+     */
     private Vehicle convertToEntity(VehicleDto dto) {
         Vehicle vehicle = new Vehicle();
         vehicle.setId(dto.getId());

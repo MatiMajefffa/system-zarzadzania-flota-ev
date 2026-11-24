@@ -1,17 +1,21 @@
 package com.evfleet.systemzarzadzaniaflotaev.model;
 
-// Status stacji ładowania
+/** Status stacji ładowania. */
 public enum StationStatus {
-    // Jest wolny punkt
+    /** Jest wolny punkt. */
     WOLNA,
-    // Wszystkie punkty zajęte
+    /** Wszystkie punkty zajęte. */
     ZAJETA,
-    // Żaden punkt nie działa
+    /** Żaden punkt nie działa. */
     NIEDOSTEPNA,
-    // Brak danych o statusie
+    /** Brak danych o statusie. */
     BRAK_DANYCH;
 
-    // Sprawdza, czy można zaplanować postój na stacji
+    /**
+     * Sprawdza, czy można zaplanować postój na stacji.
+     *
+     * @return true, jeśli na stacji można ładować
+     */
     public boolean allowsCharging() {
         return this == WOLNA || this == BRAK_DANYCH;
     }

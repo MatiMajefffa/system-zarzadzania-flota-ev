@@ -16,14 +16,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/** Filtr uwierzytelniający zapytania tokenem JWT. */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Serwis tokenów JWT. */
     private final JwtService jwtService;
+    /** Serwis wczytujący użytkowników. */
     private final UserDetailsService userDetailsService;
 
-    // Ustawia zalogowanego użytkownika na podstawie tokenu JWT
+    /**
+     * Ustawia zalogowanego użytkownika na podstawie tokenu JWT.
+     *
+     * @param request zapytanie HTTP
+     * @param response odpowiedź HTTP
+     * @param filterChain dalsze filtry
+     */
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,

@@ -36,45 +36,80 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/** Endpointy planowania, zlecania i przebiegu tras (/api/routes). */
 @RestController
 @RequestMapping("/api/routes")
 @RequiredArgsConstructor
 public class RouteController {
 
+    /** Serwis planowania tras. */
     private final RoutePlanningService routePlanningService;
+    /** Repozytorium pojazdów. */
     private final VehicleRepository vehicleRepository;
+    /** Repozytorium tras. */
     private final RouteEntityRepository routeEntityRepository;
+    /** Repozytorium powiadomień kierowców. */
     private final DriverNotificationRepository driverNotificationRepository;
+    /** Repozytorium użytkowników. */
     private final UserRepository userRepository;
+    /** Repozytorium zgłoszeń. */
     private final ReportRepository reportRepository;
+    /** Serwis pogody. */
     private final WeatherService weatherService;
+    /** Serwis symulacji przejazdu. */
     private final RouteTrackingService routeTrackingService;
+    /** Serwis symulacji baterii. */
     private final BatterySimulationService batterySimulationService;
+    /** Serwis ładowania w bazach. */
     private final BaseChargingService baseChargingService;
 
-    // Dane zlecenia trasy kierowcy
+    /** Dane zlecenia trasy kierowcy. */
     @Getter
     @Setter
     public static class AssignRouteRequest {
+        /** ID kierowcy. */
         private String employeeId;
+        /** ID pojazdu. */
         private Long vehicleId;
+        /** Numer rejestracyjny pojazdu. */
         private String vehicleRegistrationNumber;
+        /** Adres startowy. */
         private String startAddress;
+        /** Adres docelowy. */
         private String endAddress;
+        /** Dystans w km. */
         private Double distanceKm;
+        /** Potrzebna energia w kWh. */
         private Double energyRequiredKWh;
+        /** Zasięg pojazdu w km. */
         private Double vehicleRangeKm;
+        /** Nazwa bazy powrotu. */
         private String returnBaseName;
+        /** Szerokość geograficzna startu. */
         private Double startLat;
+        /** Długość geograficzna startu. */
         private Double startLng;
+        /** Szerokość geograficzna celu. */
         private Double endLat;
+        /** Długość geograficzna celu. */
         private Double endLng;
+        /** Postoje na ładowanie. */
         private List<RouteChargingStop> chargingStops;
-        // Koszt z planu trasy
+        /** Koszt z planu trasy. */
         private PlannedRouteCost cost;
     }
 
-    // Planuje trasę dla wskazanego pojazdu
+    /**
+     * Planuje trasę dla wskazanego pojazdu.
+     *
+     * @param vehicleId ID pojazdu
+     * @param startLon długość geograficzna startu
+     * @param startLat szerokość geograficzna startu
+     * @param endLon długość geograficzna celu
+     * @param endLat szerokość geograficzna celu
+     * @param temperature temperatura w °C
+     * @return plan trasy
+     */
     @GetMapping("/plan")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<RoutePlanningService.RoutePlanResult> planRoute(
@@ -91,7 +126,18 @@ public class RouteController {
         return ResponseEntity.ok(result);
     }
 
-    // Planuje trasę i wybiera najtańszy pojazd z bazy i typu
+    /**
+     * Planuje trasę i wybiera najtańszy pojazd z bazy i typu.
+     *
+     * @param startLon długość geograficzna startu
+     * @param startLat szerokość geograficzna startu
+     * @param endLon długość geograficzna celu
+     * @param endLat szerokość geograficzna celu
+     * @param baseName nazwa bazy (opcjonalnie)
+     * @param vehicleType typ pojazdu (opcjonalnie)
+     * @param temperature temperatura w °C (opcjonalnie, domyślnie z pogody)
+     * @return plan trasy najtańszym pojazdem albo komunikat błędu
+     */
     @GetMapping("/plan-auto")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> planRouteAuto(
@@ -123,7 +169,12 @@ public class RouteController {
         return ResponseEntity.ok(result);
     }
 
-    // Zleca trasę kierowcy i rezerwuje pojazd
+    /**
+     * Zleca trasę kierowcy i rezerwuje pojazd.
+     *
+     * @param request dane zlecenia
+     * @return komunikat o wyniku
+     */
     @PostMapping("/assign-to-driver")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Transactional
@@ -182,14 +233,22 @@ public class RouteController {
         return ResponseEntity.ok("Trasa została pomyślnie zlecona kierowcy.");
     }
 
-    // Zwraca aktywne zlecenia
+    /**
+     * Zwraca aktywne zlecenia.
+     *
+     * @return aktywne zlecenia
+     */
     @GetMapping("/active")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<RouteEntity>> getActiveRoutes() {
         return ResponseEntity.ok(routeEntityRepository.findByStatusInOrderByIdDesc(RouteEntity.ACTIVE_STATUSES));
     }
 
-    // Zwraca symulowane pozycje kierowców w trasie
+    /**
+     * Zwraca symulowane pozycje kierowców w trasie.
+     *
+     * @return pozycje kierowców
+     */
     @GetMapping("/positions")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<RouteTrackingService.SimulatedPosition>> getDriverPositions() {
@@ -199,7 +258,12 @@ public class RouteController {
                 .toList());
     }
 
-    // Zwraca trasę i pozycję dla panelu kierowcy
+    /**
+     * Zwraca trasę i pozycję dla panelu kierowcy.
+     *
+     * @param id ID trasy
+     * @return trasa i pozycja albo 404
+     */
     @GetMapping("/{id}/tracking")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<RouteTrackingService.RouteTracking> getRouteTracking(@PathVariable Long id) {
@@ -210,11 +274,22 @@ public class RouteController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Położenie kierowcy przy starcie trasy
+    /**
+     * Położenie kierowcy przy starcie trasy.
+     *
+     * @param latitude szerokość geograficzna kierowcy
+     * @param longitude długość geograficzna kierowcy
+     */
     public record StartRouteRequest(Double latitude, Double longitude) {
     }
 
-    // Rozpoczyna trasę po odbiorze pojazdu
+    /**
+     * Rozpoczyna trasę po odbiorze pojazdu.
+     *
+     * @param id ID trasy
+     * @param request położenie kierowcy (opcjonalnie)
+     * @return rozpoczęta trasa albo komunikat błędu
+     */
     @PostMapping("/{id}/start")
     @PreAuthorize("hasRole('DRIVER')")
     @Transactional
@@ -244,7 +319,12 @@ public class RouteController {
         return ResponseEntity.ok(routeEntityRepository.save(route));
     }
 
-    // Zapisuje dojazd do celu i wyznacza powrót do bazy
+    /**
+     * Zapisuje dojazd do celu i wyznacza powrót do bazy.
+     *
+     * @param id ID trasy
+     * @return trasa po dojeździe albo komunikat błędu
+     */
     @PostMapping("/{id}/arrive")
     @PreAuthorize("hasRole('DRIVER')")
     @Transactional
@@ -272,7 +352,11 @@ public class RouteController {
         return ResponseEntity.ok(routeEntityRepository.save(route));
     }
 
-    // Zwraca zakończone trasy zalogowanego kierowcy
+    /**
+     * Zwraca zakończone trasy zalogowanego kierowcy.
+     *
+     * @return zakończone trasy kierowcy
+     */
     @GetMapping("/history")
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<List<RouteHistoryDto>> getRouteHistory() {
@@ -284,7 +368,12 @@ public class RouteController {
         return ResponseEntity.ok(history);
     }
 
-    // Kończy trasę po zwrocie pojazdu do bazy
+    /**
+     * Kończy trasę po zwrocie pojazdu do bazy.
+     *
+     * @param id ID trasy
+     * @return zakończona trasa albo komunikat błędu
+     */
     @PostMapping("/{id}/finish")
     @PreAuthorize("hasRole('DRIVER')")
     @Transactional
@@ -319,12 +408,22 @@ public class RouteController {
         return ResponseEntity.ok(routeEntityRepository.save(route));
     }
 
-    // Zwraca opis trasy "start → cel"
+    /**
+     * Zwraca opis trasy "start → cel".
+     *
+     * @param route trasa
+     * @return opis trasy
+     */
     private static String describeRoute(RouteEntity route) {
         return route.getStartAddress() + " → " + route.getEndAddress();
     }
 
-    // Zapisuje powiadomienie dla menedżera
+    /**
+     * Zapisuje powiadomienie dla menedżera.
+     *
+     * @param route trasa
+     * @param event opis zdarzenia
+     */
     private void notifyManagers(RouteEntity route, String event) {
         User driver = SecurityUtils.getCurrentUser();
         String driverName = driver.getFirstName() + " " + driver.getLastName() + " (ID: " + driver.getId() + ")";
@@ -336,7 +435,12 @@ public class RouteController {
                 .build());
     }
 
-    // Anuluje nierozpoczęte zlecenie i zwalnia pojazd
+    /**
+     * Anuluje nierozpoczęte zlecenie i zwalnia pojazd.
+     *
+     * @param id ID trasy
+     * @return anulowana trasa albo komunikat błędu
+     */
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Transactional
@@ -367,19 +471,34 @@ public class RouteController {
         return ResponseEntity.ok(route);
     }
 
-    // Zwraca trasę, jeśli należy do zalogowanego kierowcy
+    /**
+     * Zwraca trasę, jeśli należy do zalogowanego kierowcy.
+     *
+     * @param id ID trasy
+     * @return trasa kierowcy albo pusty wynik
+     */
     private Optional<RouteEntity> findOwnRoute(Long id) {
         String currentEmployeeId = String.valueOf(SecurityUtils.getCurrentUserId());
         return routeEntityRepository.findById(id).filter(route -> currentEmployeeId.equals(route.getEmployeeId()));
     }
 
-    // Sprawdza, czy pojazd jest dostępny i niezablokowany
+    /**
+     * Sprawdza, czy pojazd jest dostępny i niezablokowany.
+     *
+     * @param vehicle pojazd
+     * @return true, jeśli pojazd jest dostępny
+     */
     private static boolean isAvailable(Vehicle vehicle) {
         return vehicle.getStatus() == VehicleStatus.DOSTEPNY
                 && (vehicle.getIsBlocked() == null || !vehicle.getIsBlocked());
     }
 
-    // Ujednolica nazwę bazy (bez przedrostka "Baza")
+    /**
+     * Ujednolica nazwę bazy (bez przedrostka "Baza").
+     *
+     * @param name nazwa bazy
+     * @return nazwa bez przedrostka, małymi literami
+     */
     private static String normalizeBaseName(String name) {
         if (name == null) {
             return "";
@@ -388,7 +507,12 @@ public class RouteController {
         return normalized.startsWith("baza ") ? normalized.substring("baza ".length()).trim() : normalized;
     }
 
-    // Sprawdza, czy użytkownik jest kierowcą
+    /**
+     * Sprawdza, czy użytkownik jest kierowcą.
+     *
+     * @param employeeId ID użytkownika
+     * @return true, jeśli użytkownik jest kierowcą
+     */
     private boolean isDriver(String employeeId) {
         try {
             return userRepository.findById(Long.valueOf(employeeId))
@@ -399,7 +523,12 @@ public class RouteController {
         }
     }
 
-    // Zwraca ostatnią trasę kierowcy
+    /**
+     * Zwraca ostatnią trasę kierowcy.
+     *
+     * @param employeeId ID kierowcy
+     * @return ostatnia trasa albo komunikat błędu
+     */
     @GetMapping("/last")
     public ResponseEntity<?> getLastRouteForDriver(@RequestParam String employeeId) {
         User currentUser = SecurityUtils.getCurrentUser();

@@ -48,3 +48,20 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Dokumentacja Javadoc wszystkich klas i metod
+tasks.javadoc {
+    options {
+        this as StandardJavadocDocletOptions
+        encoding = "UTF-8"
+        docEncoding = "UTF-8"
+        charSet = "UTF-8"
+        locale = "pl"
+        memberLevel = JavadocMemberLevel.PRIVATE
+        windowTitle = "System zarządzania flotą EV"
+        docTitle = "System zarządzania flotą EV – dokumentacja backendu"
+        // Z -PdocCheck zgłasza też brakujące komentarze
+        addBooleanOption(if (project.hasProperty("docCheck")) "Xdoclint:all" else "Xdoclint:all,-missing", true)
+        addStringOption("Xmaxwarns", "10000")
+    }
+}

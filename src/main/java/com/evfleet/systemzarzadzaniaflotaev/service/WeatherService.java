@@ -9,17 +9,24 @@ import org.springframework.web.client.RestClient;
 import java.time.Duration;
 import java.util.Locale;
 
+/** Pobieranie temperatury z Open-Meteo. */
 @Service
 @Slf4j
 public class WeatherService {
 
-    // Temperatura przyjmowana bez danych pogodowych
+    /** Temperatura przyjmowana bez danych pogodowych. */
     private static final double FALLBACK_TEMPERATURE_C = 15.0;
 
+    /** Klient HTTP. */
     private final RestClient restClient;
+    /** Adres API pogody. */
     private final String weatherUrl;
 
-    // Tworzy klienta serwisu pogodowego
+    /**
+     * Tworzy klienta serwisu pogodowego.
+     *
+     * @param weatherUrl adres API pogody
+     */
     public WeatherService(@Value("${application.weather.url}") String weatherUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(3));
@@ -28,7 +35,13 @@ public class WeatherService {
         this.weatherUrl = weatherUrl;
     }
 
-    // Zwraca aktualną temperaturę w punkcie
+    /**
+     * Zwraca aktualną temperaturę w punkcie.
+     *
+     * @param latitude szerokość geograficzna
+     * @param longitude długość geograficzna
+     * @return temperatura w °C albo wartość domyślna
+     */
     public double getCurrentTemperature(Double latitude, Double longitude) {
         if (latitude == null || longitude == null) {
             return FALLBACK_TEMPERATURE_C;
@@ -48,11 +61,19 @@ public class WeatherService {
         return FALLBACK_TEMPERATURE_C;
     }
 
-    // Odpowiedź serwisu Open-Meteo
+    /**
+     * Odpowiedź serwisu Open-Meteo.
+     *
+     * @param current bieżąca pogoda
+     */
     private record OpenMeteoResponse(Current current) {
     }
 
-    // Aktualna temperatura z Open-Meteo
+    /**
+     * Aktualna temperatura z Open-Meteo.
+     *
+     * @param temperature_2m temperatura 2 m nad ziemią w °C
+     */
     private record Current(Double temperature_2m) {
     }
 }
