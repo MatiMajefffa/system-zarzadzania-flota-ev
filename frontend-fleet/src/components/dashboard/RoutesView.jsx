@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
     Box, TextField, Button, MenuItem, Typography, Paper, Alert, Divider,
-    TableContainer, Table, TableHead, TableRow, TableCell, TableBody
+    TableContainer, Table, TableHead, TableRow, TableCell, TableBody,
+    Dialog, DialogTitle, DialogContent, DialogActions
 } from '@mui/material';
 import RouteStatusChip from './RouteStatusChip';
+import RoutePhotos from './RoutePhotos';
 import RoutePlanDetails from './RoutePlanDetails';
 import { formatPln } from './routeFormat';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
@@ -28,6 +30,7 @@ export default function RoutesView({
     const [selectedDriver, setSelectedDriver] = useState(''); // Wybrany kierowca
     const [localMessage, setLocalMessage] = useState({ text: '', type: 'info' });
     const [assigning, setAssigning] = useState(false);
+    const [photoRoute, setPhotoRoute] = useState(null); // Trasa, której zdjęcia są pokazane
     // Czy wyznaczona trasa została już zlecona
     const isRouteAssigned = Boolean(routeResult?.assigned);
 
@@ -300,6 +303,11 @@ export default function RoutesView({
                                         <TableCell><RouteStatusChip route={route} /></TableCell>
                                         <TableCell align="right">{route.plannedCost?.totalPln != null ? formatPln(route.plannedCost.totalPln) : '—'}</TableCell>
                                         <TableCell align="right">
+                                            {route.status === 'W_TRAKCIE' && (
+                                                <Button size="small" variant="outlined" onClick={() => setPhotoRoute(route)}>
+                                                    Zdjęcia
+                                                </Button>
+                                            )}
                                             {route.status === 'ZLECONA' && (
                                                 <Button size="small" color="error" variant="outlined" onClick={() => handleCancelRoute(route.id)}>
                                                     Anuluj
@@ -313,6 +321,19 @@ export default function RoutesView({
                     </TableContainer>
                 </Paper>
             )}
+
+            {/* Zdjęcia kierowcy z odbioru pojazdu */}
+            <Dialog open={Boolean(photoRoute)} onClose={() => setPhotoRoute(null)} maxWidth="md" fullWidth>
+                <DialogTitle>
+                    Zdjęcia: {photoRoute && `${getDriverLabel(photoRoute.employeeId)}, ${photoRoute.vehicleRegistrationNumber}`}
+                </DialogTitle>
+                <DialogContent>
+                    {photoRoute && <RoutePhotos routeId={photoRoute.id} />}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setPhotoRoute(null)}>Zamknij</Button>
+                </DialogActions>
+            </Dialog>
 
             {/* Mapa trasy */}
             <Paper elevation={3} sx={{ width: '100%', height: '550px', borderRadius: 2, overflow: 'hidden', display: 'flex' }}>

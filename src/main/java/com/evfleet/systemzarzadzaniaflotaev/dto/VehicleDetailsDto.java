@@ -8,7 +8,7 @@ import java.util.List;
 public record VehicleDetailsDto(VehicleType vehicleType, double estimatedRangeKm, long finishedRoutes,
                                 RouteSummary lastRoute, RouteSummary activeRoute, List<ReportSummary> reports) {
 
-    public record RouteSummary(String startAddress, String endAddress, String driverName, String status,
+    public record RouteSummary(Long id, String startAddress, String endAddress, String driverName, String status,
                                Double distanceKm, LocalDateTime startedAt, Long drivingMinutes, Double plannedCostPln) {
     }
 
