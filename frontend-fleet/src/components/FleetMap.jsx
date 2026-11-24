@@ -1,3 +1,5 @@
+/** @module components/FleetMap */
+
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { Paper, Typography, Box, Chip } from '@mui/material';
@@ -28,7 +30,14 @@ const stationIcon = new L.Icon({
 // Środek mapy (Katowice)
 const SILESIA_CENTER = [50.2649, 19.0238];
 
-// Mapa pojazdów, stacji i trasy
+/**
+ * Mapa pojazdów, stacji i trasy.
+ *
+ * @param props właściwości komponentu
+ * @param props.vehicles pojazdy do pokazania
+ * @param props.stations stacje ładowania
+ * @param props.routeGeometry geometria trasy albo null
+ */
 export default function FleetMap({ vehicles = [], stations = [], routeGeometry = null }) {
     return (
         <Paper elevation={3} sx={{ p: 2, mb: 4, borderRadius: 2 }}>

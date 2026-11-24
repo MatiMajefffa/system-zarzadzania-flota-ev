@@ -35,6 +35,14 @@ Keys are kept out of the repository. Copy `secrets.properties.example` to `secre
 
 Environment variables `EIPA_TOKEN` and `OCM_API_KEY` work as well.
 
+### Code documentation
+
+Every class, method and React component has a Polish doc comment, so the documentation can be generated as HTML:
+* **Backend (Javadoc):** `./gradlew javadoc` writes it to `build/docs/javadoc/index.html`. `./gradlew javadoc -PdocCheck` also reports anything left without a comment.
+* **Frontend (JSDoc):** `npm run docs` in `frontend-fleet` writes it to `frontend-fleet/docs/index.html`.
+
+Both folders are generated output and are not committed.
+
 ---
 
 ## 🎓 Academic Context

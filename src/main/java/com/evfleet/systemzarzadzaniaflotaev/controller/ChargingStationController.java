@@ -13,22 +13,33 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 
+/** Endpointy stacji ładowania (/api/charging-stations). */
 @RestController
 @RequestMapping("/api/charging-stations")
 @RequiredArgsConstructor
 public class ChargingStationController {
 
+    /** Serwis stacji. */
     private final ChargingStationService stationService;
+    /** Serwis synchronizacji stacji. */
     private final ChargingStationSyncService syncService;
 
-    // Zwraca wszystkie stacje ładowania
+    /**
+     * Zwraca wszystkie stacje ładowania.
+     *
+     * @return lista stacji
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<ChargingStationDto>> getAllStations() {
         return ResponseEntity.ok(stationService.getAllStations());
     }
 
-    // Pobiera stacje z EIPA (zapasowo z OpenChargeMap)
+    /**
+     * Pobiera stacje z EIPA (zapasowo z OpenChargeMap).
+     *
+     * @return wynik synchronizacji
+     */
     @PostMapping("/sync")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<?> syncExternalStations() {
@@ -41,7 +52,14 @@ public class ChargingStationController {
         }
     }
 
-    // Zwraca stacje w promieniu od punktu
+    /**
+     * Zwraca stacje w promieniu od punktu.
+     *
+     * @param latitude szerokość geograficzna
+     * @param longitude długość geograficzna
+     * @param radiusKm promień w km
+     * @return stacje w promieniu
+     */
     @GetMapping("/nearby")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'DRIVER')")
     public ResponseEntity<List<ChargingStationDto>> getStationsNearby(

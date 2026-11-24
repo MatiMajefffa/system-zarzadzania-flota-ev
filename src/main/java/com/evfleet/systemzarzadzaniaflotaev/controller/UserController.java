@@ -12,14 +12,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** Endpointy użytkowników (/api/users). */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class UserController {
 
+    /** Repozytorium użytkowników. */
     private final UserRepository userRepository;
 
-    // Zwraca listę kierowców
+    /**
+     * Zwraca listę kierowców.
+     *
+     * @return lista kierowców
+     */
     @GetMapping("/drivers")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<User>> getAllDrivers() {

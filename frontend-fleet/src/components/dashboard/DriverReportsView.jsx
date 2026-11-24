@@ -1,3 +1,5 @@
+/** @module components/dashboard/DriverReportsView */
+
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, TextField, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -6,7 +8,11 @@ import WarningIcon from '@mui/icons-material/Warning';
 // Maksymalna długość zgłoszenia
 const MAX_DESCRIPTION_LENGTH = 1000;
 
-// Zwraca nagłówki z tokenem
+/**
+ * Zwraca nagłówki z tokenem.
+ *
+ * @returns nagłówki HTTP z tokenem JWT
+ */
 const authHeaders = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('token')}`
@@ -15,7 +21,11 @@ const authHeaders = () => ({
 // Nazwy statusów zgłoszeń
 const STATUS_LABELS = { NIEODCZYTANY: 'Nowe', ODCZYTANY: 'Odczytane przez menedżera' };
 
-// Pobiera zgłoszenia zalogowanego kierowcy
+/**
+ * Pobiera zgłoszenia zalogowanego kierowcy.
+ *
+ * @returns zgłoszenia kierowcy albo null
+ */
 const loadReports = async () => {
     try {
         const response = await fetch('/api/reports/mine', { headers: authHeaders() });
@@ -26,7 +36,12 @@ const loadReports = async () => {
     }
 };
 
-// Formularz i historia zgłoszeń kierowcy
+/**
+ * Formularz i historia zgłoszeń kierowcy.
+ *
+ * @param props właściwości komponentu
+ * @param props.canReport czy kierowca może wysyłać zgłoszenia
+ */
 export default function DriverReportsView({ canReport }) {
     const [reports, setReports] = useState([]);
     const [description, setDescription] = useState('');
@@ -34,7 +49,7 @@ export default function DriverReportsView({ canReport }) {
     const [sending, setSending] = useState(false);
     const [feedback, setFeedback] = useState({ text: '', type: 'info' });
 
-    // Odświeża listę zgłoszeń
+    /** Odświeża listę zgłoszeń. */
     const fetchReports = async () => {
         const data = await loadReports();
         if (data) setReports(data);
@@ -49,7 +64,15 @@ export default function DriverReportsView({ canReport }) {
         return () => { active = false; };
     }, []);
 
-    // Wysyła zapytanie, pokazuje wynik i odświeża listę
+    /**
+     * Wysyła zapytanie, pokazuje wynik i odświeża listę.
+     *
+     * @param url adres API
+     * @param method metoda HTTP
+     * @param body treść zapytania
+     * @param successText komunikat po sukcesie
+     * @returns true, jeśli się udało
+     */
     const send = async (url, method, body, successText) => {
         setSending(true);
         try {
@@ -70,19 +93,23 @@ export default function DriverReportsView({ canReport }) {
         }
     };
 
-    // Wysyła nowe zgłoszenie
+    /** Wysyła nowe zgłoszenie. */
     const handleCreate = async () => {
         if (await send('/api/reports', 'POST', { description }, 'Zgłoszenie wysłane.')) setDescription('');
     };
 
-    // Zapisuje zmienioną treść zgłoszenia
+    /** Zapisuje zmienioną treść zgłoszenia. */
     const handleUpdate = async () => {
         if (await send(`/api/reports/mine/${editing.id}`, 'PUT', { description: editing.text }, 'Zgłoszenie zmienione.')) {
             setEditing({ id: null, text: '' });
         }
     };
 
-    // Usuwa zgłoszenie po potwierdzeniu
+    /**
+     * Usuwa zgłoszenie po potwierdzeniu.
+     *
+     * @param id ID zgłoszenia
+     */
     const handleDelete = (id) => {
         if (window.confirm('Czy na pewno chcesz usunąć to zgłoszenie?')) {
             send(`/api/reports/mine/${id}`, 'DELETE', null, 'Zgłoszenie usunięte.');

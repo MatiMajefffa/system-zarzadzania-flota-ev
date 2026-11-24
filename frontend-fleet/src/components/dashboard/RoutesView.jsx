@@ -1,3 +1,5 @@
+/** @module components/dashboard/RoutesView */
+
 import { useState } from 'react';
 import {
     Box, TextField, Button, MenuItem, Typography, Paper, Alert, Divider,
@@ -10,7 +12,22 @@ import RoutePlanDetails from './RoutePlanDetails';
 import { formatPln } from './routeFormat';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 
-// Planowanie trasy, zlecanie kierowcy, aktywne zlecenia i mapa
+/**
+ * Planowanie trasy, zlecanie kierowcy, aktywne zlecenia i mapa.
+ *
+ * @param props właściwości komponentu
+ * @param props.bases bazy floty
+ * @param props.drivers kierowcy
+ * @param props.onRoutePlanned wywoływana po wyznaczeniu trasy
+ * @param props.routePath przebieg trasy
+ * @param props.routeWaypoints punkty trasy
+ * @param props.routeResult wyznaczona trasa
+ * @param props.message komunikat
+ * @param props.setMessage zmienia komunikat
+ * @param props.activeRoutes aktywne zlecenia
+ * @param props.onActiveRoutesChanged wywoływana po zmianie zleceń
+ * @param props.onAssignRoute zleca trasę kierowcy
+ */
 export default function RoutesView({
                                        bases = [],
                                        drivers = [], // Lista kierowców przekazana z Dashboard
@@ -34,13 +51,22 @@ export default function RoutesView({
     // Czy wyznaczona trasa została już zlecona
     const isRouteAssigned = Boolean(routeResult?.assigned);
 
-    // Zwraca imię i nazwisko kierowcy
+    /**
+     * Zwraca imię i nazwisko kierowcy.
+     *
+     * @param employeeId ID kierowcy
+     * @returns imię i nazwisko albo ID
+     */
     const getDriverLabel = (employeeId) => {
         const driver = drivers.find(d => String(d.id) === String(employeeId));
         return driver?.firstName ? `${driver.firstName} ${driver.lastName}` : `ID: ${employeeId}`;
     };
 
-    // Anuluje nierozpoczęte zlecenie
+    /**
+     * Anuluje nierozpoczęte zlecenie.
+     *
+     * @param routeId ID trasy
+     */
     const handleCancelRoute = async (routeId) => {
         try {
             const response = await fetch(`/api/routes/${routeId}/cancel`, {
@@ -83,7 +109,12 @@ export default function RoutesView({
 
     // Kierowcy z aktywnym zleceniem
     const activeRouteByDriver = new Map(activeRoutes.map((route) => [String(route.employeeId), route]));
-    // Zwraca opis zajętości kierowcy
+    /**
+     * Zwraca opis zajętości kierowcy.
+     *
+     * @param driverId ID kierowcy
+     * @returns opis zajętości albo null
+     */
     const getBusyLabel = (driverId) => {
         const route = activeRouteByDriver.get(String(driverId));
         if (!route) return null;
@@ -92,7 +123,11 @@ export default function RoutesView({
     const allDriversBusy = filteredDrivers.length > 0 && filteredDrivers.every((drv) => getBusyLabel(drv.id));
     // Czy wszyscy kierowcy z bazy są zajęci
 
-    // Wyznacza trasę z bazy do celu
+    /**
+     * Wyznacza trasę z bazy do celu.
+     *
+     * @param e zdarzenie wysłania formularza
+     */
     const handleSubmit = (e) => {
         e.preventDefault();
 
@@ -115,7 +150,7 @@ export default function RoutesView({
         }
     };
 
-    // Zleca wyznaczoną trasę wybranemu kierowcy
+    /** Zleca wyznaczoną trasę wybranemu kierowcy. */
     const handleAssignRoute = async () => {
         if (!selectedDriver) {
             setLocalMessage({ text: 'Wybierz kierowcę, któremu chcesz zlecić trasę.', type: 'warning' });

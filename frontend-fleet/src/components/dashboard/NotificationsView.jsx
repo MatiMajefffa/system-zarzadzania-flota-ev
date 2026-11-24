@@ -1,10 +1,20 @@
+/** @module components/dashboard/NotificationsView */
+
 import { useState } from 'react';
 import { Box, Typography, Alert, Chip, Button } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 
-// Lista powiadomień z oznaczaniem jako przeczytane i usuwaniem
+/**
+ * Lista powiadomień z oznaczaniem jako przeczytane i usuwaniem.
+ *
+ * @param props właściwości komponentu
+ * @param props.notifications powiadomienia
+ * @param props.apiBasePath adres API powiadomień
+ * @param props.title tytuł listy
+ * @param props.onChanged wywoływana po zmianie powiadomień
+ */
 export default function NotificationsView({
                                               notifications: initialNotifications,
                                               apiBasePath = '/api/reports',
@@ -21,7 +31,11 @@ export default function NotificationsView({
         setNotifications(initialNotifications);
     }
 
-    // Oznacza powiadomienie jako przeczytane
+    /**
+     * Oznacza powiadomienie jako przeczytane.
+     *
+     * @param id ID powiadomienia
+     */
     const handleMarkAsRead = async (id) => {
         try {
             const response = await fetch(`${apiBasePath}/${id}/status?status=ODCZYTANY`, {
@@ -46,7 +60,11 @@ export default function NotificationsView({
         }
     };
 
-    // Usuwa powiadomienie
+    /**
+     * Usuwa powiadomienie.
+     *
+     * @param id ID powiadomienia
+     */
     const handleDelete = async (id) => {
         try {
             const response = await fetch(`${apiBasePath}/${id}`, {

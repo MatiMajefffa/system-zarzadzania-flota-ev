@@ -33,23 +33,36 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-// Wypełnia bazę danymi startowymi
+/** Wypełnia bazę danymi startowymi. */
 @Component
 @RequiredArgsConstructor
 public class DatabaseSeeder implements CommandLineRunner {
 
+    /** Hasło kont testowych. */
     private static final String TEST_PASSWORD = "0000";
 
+    /** Repozytorium pojazdów. */
     private final VehicleRepository vehicleRepository;
+    /** Repozytorium baz. */
     private final BaseLocationRepository baseLocationRepository;
+    /** Repozytorium użytkowników. */
     private final UserRepository userRepository;
+    /** Koder haseł. */
     private final PasswordEncoder passwordEncoder;
+    /** Repozytorium zgłoszeń. */
     private final ReportRepository reportRepository;
+    /** Repozytorium stacji. */
     private final ChargingStationRepository chargingStationRepository;
+    /** Repozytorium tras. */
     private final RouteEntityRepository routeEntityRepository;
+    /** Repozytorium powiadomień kierowców. */
     private final DriverNotificationRepository driverNotificationRepository;
 
-    // Uzupełnia puste tabele danymi startowymi i dodaje brakujące pojazdy
+    /**
+     * Uzupełnia puste tabele danymi startowymi i dodaje brakujące pojazdy.
+     *
+     * @param args argumenty startowe
+     */
     @Override
     public void run(String... args) throws Exception {
         if (baseLocationRepository.count() == 0) {
@@ -85,7 +98,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         }
     }
 
-    // Dodaje testowe stacje ładowania
+    /** Dodaje testowe stacje ładowania. */
     private void seedChargingStations() {
         Object[][] stationData = {
                 {"Stacja testowa Katowice Centrum", 50.2599, 19.0216, 150.0, true},
@@ -126,7 +139,11 @@ public class DatabaseSeeder implements CommandLineRunner {
         chargingStationRepository.saveAll(stations);
     }
 
-    // Tworzy konto menedżera testowego
+    /**
+     * Tworzy konto menedżera testowego.
+     *
+     * @return menedżer testowy
+     */
     private User seedManager() {
         return userRepository.save(User.builder()
                 .firstName("Menedżer")
@@ -137,7 +154,7 @@ public class DatabaseSeeder implements CommandLineRunner {
                 .build());
     }
 
-    // Dodaje przykładowe trasy: dwie zakończone i jedną zleconą
+    /** Dodaje przykładowe trasy: dwie zakończone i jedną zleconą. */
     private void seedRoutes() {
         Optional<User> historyDriver = userRepository.findByEmail("kierowca1@evfleet.com");
         Optional<Vehicle> historyVehicle = findVehicle("SK 2000VAN");
@@ -167,7 +184,24 @@ public class DatabaseSeeder implements CommandLineRunner {
         }
     }
 
-    // Tworzy przykładową trasę
+    /**
+     * Tworzy przykładową trasę.
+     *
+     * @param driver kierowca
+     * @param vehicle pojazd
+     * @param returnBase baza powrotu
+     * @param status status trasy
+     * @param startAddress adres startowy
+     * @param startLat szerokość geograficzna startu
+     * @param startLng długość geograficzna startu
+     * @param endAddress adres docelowy
+     * @param endLat szerokość geograficzna celu
+     * @param endLng długość geograficzna celu
+     * @param distanceKm dystans w km
+     * @param startedAt czas odbioru pojazdu
+     * @param drivingMinutes czas jazdy w minutach
+     * @return przykładowa trasa
+     */
     private RouteEntity sampleRoute(User driver, Vehicle vehicle, String returnBase, String status,
                                     String startAddress, double startLat, double startLng,
                                     String endAddress, double endLat, double endLng,
@@ -194,14 +228,19 @@ public class DatabaseSeeder implements CommandLineRunner {
         return route;
     }
 
-    // Zwraca pojazd po numerze rejestracyjnym
+    /**
+     * Zwraca pojazd po numerze rejestracyjnym.
+     *
+     * @param registrationNumber numer rejestracyjny
+     * @return pojazd albo pusty wynik
+     */
     private Optional<Vehicle> findVehicle(String registrationNumber) {
         return vehicleRepository.findAll().stream()
                 .filter(vehicle -> registrationNumber.equals(vehicle.getRegistrationNumber()))
                 .findFirst();
     }
 
-    // Dodaje przykładowe zgłoszenie
+    /** Dodaje przykładowe zgłoszenie. */
     private void seedReports() {
         userRepository.findByEmail("kierowca1@evfleet.com").ifPresent(driver -> reportRepository.save(Report.builder()
                 .description("Kontrolka ciśnienia w oponach świeci się po dłuższej jeździe.")
@@ -212,7 +251,7 @@ public class DatabaseSeeder implements CommandLineRunner {
                 .build()));
     }
 
-    // Dodaje bazy floty z ładowarkami
+    /** Dodaje bazy floty z ładowarkami. */
     private void seedBases() {
         Object[][] baseData = {
                 {"Baza Katowice", 50.2649, 19.0238},
@@ -241,11 +280,18 @@ public class DatabaseSeeder implements CommandLineRunner {
         baseLocationRepository.saveAll(bases);
     }
 
-    // Parametry modelu pojazdu
+    /**
+     * Parametry modelu pojazdu.
+     *
+     * @param model nazwa modelu
+     * @param batteryKWh pojemność baterii w kWh
+     * @param maxChargingPowerKW maksymalna moc ładowania w kW
+     * @param consumptionKWhPerKm zużycie w kWh/km
+     */
     private record VehicleSpec(String model, double batteryKWh, double maxChargingPowerKW, double consumptionKWhPerKm) {
     }
 
-    // Modele osobowe
+    /** Modele osobowe. */
     private static final VehicleSpec[] LUXURY_CARS = {
             new VehicleSpec("Tesla Model S Plaid", 100.0, 250.0, 0.19),
             new VehicleSpec("Mercedes EQS 450+", 108.4, 200.0, 0.18),
@@ -259,7 +305,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             new VehicleSpec("BMW iX xDrive50", 105.2, 195.0, 0.21)
     };
 
-    // Modele małych dostawczych
+    /** Modele małych dostawczych. */
     private static final VehicleSpec[] SMALL_VANS = {
             new VehicleSpec("Renault Kangoo Van E-Tech", 45.0, 80.0, 0.20),
             new VehicleSpec("Nissan Townstar EV", 44.0, 75.0, 0.20),
@@ -273,7 +319,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             new VehicleSpec("Maxus eDeliver 3", 50.2, 45.0, 0.23)
     };
 
-    // Modele dużych dostawczych
+    /** Modele dużych dostawczych. */
     private static final VehicleSpec[] LARGE_VANS = {
             new VehicleSpec("Ford E-Transit", 68.0, 115.0, 0.30),
             new VehicleSpec("Mercedes eSprinter", 113.0, 115.0, 0.31),
@@ -287,9 +333,10 @@ public class DatabaseSeeder implements CommandLineRunner {
             new VehicleSpec("Iveco eDaily", 111.0, 80.0, 0.33)
     };
 
+    /** Liczba pojazdów każdego typu w bazie. */
     private static final int VEHICLES_PER_TYPE_PER_BASE = 2;
 
-    // Dodaje po 2 pojazdy każdego typu w każdej bazie i uzupełnia puste parametry
+    /** Dodaje po 2 pojazdy każdego typu w każdej bazie i uzupełnia puste parametry. */
     private void seedVehicles() {
         String[] bases = {
                 "Katowice", "Gliwice", "Zabrze", "Bytom",
@@ -328,12 +375,23 @@ public class DatabaseSeeder implements CommandLineRunner {
         }
     }
 
-    // Wynik sprawdzenia pojazdu
+    /** Wynik sprawdzenia pojazdu. */
     private static final int UNCHANGED = 0;
+    /** Wynik: pojazd dodany. */
     private static final int CREATED = 1;
+    /** Wynik: uzupełniono dane pojazdu. */
     private static final int COMPLETED = 2;
 
-    // Tworzy brakujący pojazd albo uzupełnia jego puste parametry
+    /**
+     * Tworzy brakujący pojazd albo uzupełnia jego puste parametry.
+     *
+     * @param registration numer rejestracyjny
+     * @param spec dane modelu
+     * @param base nazwa bazy
+     * @param mileage przebieg w km
+     * @param type typ pojazdu
+     * @return CREATED, COMPLETED albo UNCHANGED
+     */
     private int ensureVehicle(String registration, VehicleSpec spec, String base, double mileage, VehicleType type) {
         Optional<Vehicle> existing = vehicleRepository.findByRegistrationNumber(registration);
         if (existing.isEmpty()) {
@@ -362,7 +420,16 @@ public class DatabaseSeeder implements CommandLineRunner {
         return UNCHANGED;
     }
 
-    // Tworzy pojazd z parametrami modelu
+    /**
+     * Tworzy pojazd z parametrami modelu.
+     *
+     * @param registration numer rejestracyjny
+     * @param spec dane modelu
+     * @param base nazwa bazy
+     * @param mileage przebieg w km
+     * @param type typ pojazdu
+     * @return nowy pojazd
+     */
     private Vehicle createVehicle(String registration, VehicleSpec spec, String base, double mileage, VehicleType type) {
         Vehicle v = new Vehicle();
         v.setRegistrationNumber(registration);
@@ -379,7 +446,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         return v;
     }
 
-    // Tworzy po 2 kierowców w każdej bazie
+    /** Tworzy po 2 kierowców w każdej bazie. */
     private void seedDrivers() {
         String[] bases = {
                 "Katowice", "Gliwice", "Zabrze", "Bytom",

@@ -1,0 +1,17 @@
+{
+  "source": {
+    "include": ["src"],
+    "includePattern": "\\.(js|jsx)$"
+  },
+  "plugins": ["plugins/markdown", "jsdoc-plugins/innerFunctions.cjs"],
+  "opts": {
+    "destination": "docs",
+    "recurse": true,
+    "encoding": "utf8"
+  },
+  "templates": {
+    "default": {
+      "includeDate": false
+    }
+  }
+}

@@ -1,3 +1,5 @@
+/** @module components/dashboard/DriverView */
+
 import { useState } from 'react';
 import WarningIcon from '@mui/icons-material/Warning';
 import ReportDialog from './ReportDialog';
@@ -14,14 +16,43 @@ import { formatChargingStop, formatEta, formatSoc, formatTimelineStep } from './
 import { getPhaseLabel } from './driverPositions';
 import ChargingTasksCard from './ChargingTasksCard';
 
-// Zamienia minuty na tekst "1 h 5 min"
+/**
+ * Zamienia minuty na tekst "1 h 5 min".
+ *
+ * @param minutes liczba minut
+ * @returns tekst czasu
+ */
 const formatDuration = (minutes) => {
     if (minutes == null) return '—';
     const hours = Math.floor(minutes / 60);
     return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 };
 
-// Panel kierowcy: zlecenia, przebieg trasy i zgłoszenia
+/**
+ * Panel kierowcy: zlecenia, przebieg trasy i zgłoszenia.
+ *
+ * @param props właściwości komponentu
+ * @param props.message komunikat dla kierowcy
+ * @param props.setMessage zmienia komunikat
+ * @param props.tripStage etap przejazdu
+ * @param props.lastRoute ostatnia trasa kierowcy
+ * @param props.routeHistory zakończone trasy
+ * @param props.routeResult dane bieżącej trasy
+ * @param props.photos zdjęcia z odbioru i zwrotu
+ * @param props.handlePhotoUpload zapisuje zdjęcie
+ * @param props.handleFinishRoute zgłasza dojazd do celu
+ * @param props.handleReturnVehicle zgłasza zwrot pojazdu
+ * @param props.currentLocation położenie kierowcy
+ * @param props.routeWaypoints punkty trasy
+ * @param props.routePath przebieg trasy
+ * @param props.handleSOS wysyła alarm SOS
+ * @param props.carIcon ikona pojazdu
+ * @param props.RouteBoundsController komponent dopasowujący mapę do trasy
+ * @param props.newRouteNotification powiadomienie o nowej trasie
+ * @param props.onOpenNotifications otwiera powiadomienia
+ * @param props.handleStartAssignedRoute rozpoczyna zleconą trasę
+ * @param props.handleOpenNavigation otwiera nawigację
+ */
 export default function DriverView({
                                        message, setMessage, tripStage, lastRoute, routeHistory,
                                        routeResult, photos, handlePhotoUpload,

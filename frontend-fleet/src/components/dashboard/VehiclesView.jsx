@@ -1,3 +1,5 @@
+/** @module components/dashboard/VehiclesView */
+
 import { useEffect, useState } from 'react';
 import {
     Box, Typography, Button, Paper, Alert, Table, TableBody, TableCell,
@@ -18,10 +20,21 @@ import RoutePhotos from './RoutePhotos';
 const VEHICLE_TYPE_LABELS = { OSOBOWY: 'Osobowy', MALY_DOSTAWCZAK: 'Mały dostawczy', DUZY_DOSTAWCZAK: 'Duży dostawczy' };
 const ROUTE_STATUS_LABELS = { ZLECONA: 'Oczekuje na rozpoczęcie', W_TRAKCIE: 'W trakcie', ZAKONCZONA: 'Zakończona' };
 
-// Zwraca datę i godzinę w krótkim formacie
+/**
+ * Zwraca datę i godzinę w krótkim formacie.
+ *
+ * @param value data i godzina
+ * @returns tekst daty
+ */
 const formatDate = (value) => new Date(value).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
 
-// Pokazuje podsumowanie trasy pojazdu
+/**
+ * Pokazuje podsumowanie trasy pojazdu.
+ *
+ * @param props właściwości komponentu
+ * @param props.title nagłówek
+ * @param props.route podsumowanie trasy albo null
+ */
 function RouteSummary({ title, route }) {
     return (
         <>
@@ -44,7 +57,13 @@ function RouteSummary({ title, route }) {
     );
 }
 
-// Formularz zmiany typu i statusu pojazdu
+/**
+ * Formularz zmiany typu i statusu pojazdu.
+ *
+ * @param props właściwości komponentu
+ * @param props.vehicle pojazd
+ * @param props.onSave zapisuje ustawienia
+ */
 function VehicleSettingsForm({ vehicle, onSave }) {
     const [vehicleType, setVehicleType] = useState(vehicle.vehicleType ?? '');
     const [status, setStatus] = useState(vehicle.status);
@@ -71,7 +90,35 @@ function VehicleSettingsForm({ vehicle, onSave }) {
     );
 }
 
-// Widok floty: lista pojazdów, ładowarki w bazach i szczegóły pojazdu
+/**
+ * Widok floty: lista pojazdów, ładowarki w bazach i szczegóły pojazdu.
+ *
+ * @param props właściwości komponentu
+ * @param props.message komunikat
+ * @param props.setMessage zmienia komunikat
+ * @param props.showVehicleForm czy pokazać formularz
+ * @param props.setShowVehicleForm pokazuje lub ukrywa formularz
+ * @param props.newVehicle dane nowego pojazdu
+ * @param props.setNewVehicle zmienia dane nowego pojazdu
+ * @param props.bases bazy floty
+ * @param props.handleAddVehicle dodaje pojazd
+ * @param props.loading czy trwa wczytywanie
+ * @param props.vehicles pojazdy
+ * @param props.setSelectedVehicle wybiera pojazd
+ * @param props.setShowVehicleDetails pokazuje lub ukrywa szczegóły
+ * @param props.showVehicleDetails czy pokazać szczegóły
+ * @param props.selectedVehicle wybrany pojazd
+ * @param props.handleToggleBlockVehicle blokuje lub odblokowuje pojazd
+ * @param props.deleteCode kod usuwania
+ * @param props.setDeleteCode zmienia kod usuwania
+ * @param props.handleDeleteVehicle usuwa pojazd
+ * @param props.baseIcon ikona bazy
+ * @param props.handleStartCharging rozpoczyna ładowanie
+ * @param props.handleUpdateVehicleSettings zapisuje typ i status
+ * @param props.drivers kierowcy
+ * @param props.activeRoutes aktywne zlecenia
+ * @param props.onVehiclesChanged wywoływana po zmianie pojazdów
+ */
 export default function VehiclesView({
                                          message, setMessage, showVehicleForm, setShowVehicleForm, newVehicle,
                                          setNewVehicle, bases, handleAddVehicle, loading, vehicles, setSelectedVehicle,
@@ -98,10 +145,20 @@ export default function VehiclesView({
         };
     }, [showVehicleDetails, selectedVehicle?.id, selectedVehicle?.status]);
 
-    // Zwraca przebieg pojazdu w km
+    /**
+     * Zwraca przebieg pojazdu w km.
+     *
+     * @param vehicle pojazd
+     * @returns przebieg w km
+     */
     const formatMileage = (vehicle) => `${Math.round(vehicle.totalMileage ?? 0).toLocaleString('pl-PL')} km`;
 
-    // Zwraca opis statusu pojazdu
+    /**
+     * Zwraca opis statusu pojazdu.
+     *
+     * @param vehicle pojazd
+     * @returns opis statusu
+     */
     const getStatusLabel = (vehicle) => {
         if (vehicle.isBlocked) return 'ZABLOKOWANY';
         if (vehicle.status === 'LADOWANIE' && vehicle.chargingEndsAt) {

@@ -1,3 +1,5 @@
+/** @module pages/Dashboard */
+
 import { useState, useEffect } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -52,7 +54,12 @@ const baseIcon = new L.DivIcon({
 // Szerokość menu bocznego
 const drawerWidth = 240;
 
-// Przesuwa mapę do wskazanego punktu
+/**
+ * Przesuwa mapę do wskazanego punktu.
+ *
+ * @param props właściwości komponentu
+ * @param props.center środek mapy
+ */
 function MapController({ center }) {
     const map = useMap();
     useEffect(() => {
@@ -63,7 +70,12 @@ function MapController({ center }) {
     return null;
 }
 
-// Dopasowuje widok mapy do trasy
+/**
+ * Dopasowuje widok mapy do trasy.
+ *
+ * @param props właściwości komponentu
+ * @param props.waypoints punkty trasy
+ */
 function RouteBoundsController({ waypoints }) {
     const map = useMap();
     useEffect(() => {
@@ -82,7 +94,12 @@ function RouteBoundsController({ waypoints }) {
     return null;
 }
 
-// Odczytuje rolę z tokenu JWT
+/**
+ * Odczytuje rolę z tokenu JWT.
+ *
+ * @param token token JWT
+ * @returns rola użytkownika albo null
+ */
 const getRoleFromToken = (token) => {
     if (!token) return 'DRIVER';
     try {
@@ -103,7 +120,14 @@ const EMPTY_VEHICLE_FORM = {
     stateOfCharge: '', totalMileage: '', status: 'DOSTEPNY', currentBase: ''
 };
 
-// Tworzy link do nawigacji Google Maps
+/**
+ * Tworzy link do nawigacji Google Maps.
+ *
+ * @param origin punkt startu
+ * @param destination cel
+ * @param stops postoje
+ * @returns adres nawigacji Google Maps
+ */
 const buildGoogleMapsUrl =(origin, destination, stops = []) => {
     const toParam = (point) => `${point.lat},${point.lng}`;
     const params = new URLSearchParams({
@@ -118,7 +142,12 @@ const buildGoogleMapsUrl =(origin, destination, stops = []) => {
     return `https://www.google.com/maps/dir/?${params}`;
 };
 
-// Pobiera położenie urządzenia
+/**
+ * Pobiera położenie urządzenia.
+ *
+ * @param enableHighAccuracy czy użyć dokładnej lokalizacji
+ * @returns położenie albo null
+ */
 const requestLocation = (enableHighAccuracy) => new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
         resolve(null);
@@ -131,14 +160,24 @@ const requestLocation = (enableHighAccuracy) => new Promise((resolve) => {
     );
 });
 
-// Pobiera położenie, najpierw z wysoką dokładnością
+/**
+ * Pobiera położenie, najpierw z wysoką dokładnością.
+ *
+ * @returns położenie albo null
+ */
 const getDriverLocation = async () => (await requestLocation(true)) ?? requestLocation(false);
 
-// Zwraca postoje ładowania jako punkty mapy
+/**
+ * Zwraca postoje ładowania jako punkty mapy.
+ *
+ * @param props trasa
+ * @param props.chargingStops postoje na ładowanie
+ * @returns punkty postojów
+ */
 const getRouteStops = ({ chargingStops }) =>
     chargingStops.map(stop => ({ lat: stop.latitude, lng: stop.longitude, name: stop.name }));
 
-// Panel główny menedżera i kierowcy
+/** Panel główny menedżera i kierowcy. */
 export default function Dashboard() {
     const token = localStorage.getItem('token');
     const employeeId = localStorage.getItem('employeeId');
@@ -208,7 +247,7 @@ export default function Dashboard() {
         ? notifications.filter(n => !n.status || ['NIEODCZYTANY', 'NOWY'].includes(n.status.toUpperCase())).length
         : unreadDriverNotifications.length;
 
-    // Wylogowuje użytkownika
+    /** Wylogowuje użytkownika. */
     const handleLogout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('employeeId');
@@ -216,13 +255,19 @@ export default function Dashboard() {
         window.location.href = '/login';
     };
 
-    // Pokazuje komunikat na kilka sekund
+    /**
+     * Pokazuje komunikat na kilka sekund.
+     *
+     * @param text treść
+     * @param type rodzaj komunikatu
+     * @param timeout czas wyświetlania w ms
+     */
     const showMessage = (text, type = 'info', timeout = 5000) => {
         setMessage({ text, type });
         if (timeout) setTimeout(() => setMessage({ text: '', type: 'info' }), timeout);
     };
 
-    // Pobiera stacje ładowania
+    /** Pobiera stacje ładowania. */
     const fetchStations = async () => {
         try {
             const response = await fetch('/api/charging-stations', { headers: { Authorization: `Bearer ${token}` } });
@@ -230,7 +275,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera bazy
+    /** Pobiera bazy. */
     const fetchBases = async () => {
         try {
             const response = await fetch('/api/bases', { headers: { Authorization: `Bearer ${token}` } });
@@ -238,7 +283,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera pojazdy
+    /** Pobiera pojazdy. */
     const fetchVehicles = async () => {
         try {
             const response = await fetch('/api/vehicles', { headers: { Authorization: `Bearer ${token}` } });
@@ -246,7 +291,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera kierowców
+    /** Pobiera kierowców. */
     const fetchDrivers = async () => {
         try {
             const response = await fetch('/api/users/drivers', { headers: { Authorization: `Bearer ${token}` } });
@@ -254,7 +299,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera powiadomienia menedżera
+    /** Pobiera powiadomienia menedżera. */
     const fetchNotifications = async () => {
         try {
             const response = await fetch('/api/reports', { headers: { Authorization: `Bearer ${token}` } });
@@ -262,7 +307,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera aktywne zlecenia
+    /** Pobiera aktywne zlecenia. */
     const fetchActiveRoutes = async () => {
         try {
             const response = await fetch('/api/routes/active', { headers: { Authorization: `Bearer ${token}` } });
@@ -270,7 +315,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera powiadomienia kierowcy
+    /** Pobiera powiadomienia kierowcy. */
     const fetchDriverNotifications = async () => {
         try {
             const response = await fetch('/api/driver-notifications', { headers: { Authorization: `Bearer ${token}` } });
@@ -278,7 +323,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera ostatnią trasę kierowcy
+    /** Pobiera ostatnią trasę kierowcy. */
     const fetchLastRoute = async () => {
         try {
             const response = await fetch(`/api/routes/last?employeeId=${employeeId}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -291,7 +336,7 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Pobiera historię tras kierowcy
+    /** Pobiera historię tras kierowcy. */
     const fetchRouteHistory = async () => {
         try {
             const response = await fetch('/api/routes/history', { headers: { Authorization: `Bearer ${token}` } });
@@ -299,7 +344,12 @@ export default function Dashboard() {
         } catch (err) { console.error(err); }
     };
 
-    // Wczytuje zleconą trasę i jej punkty na mapę
+    /**
+     * Wczytuje zleconą trasę i jej punkty na mapę.
+     *
+     * @param route zlecona trasa
+     * @param stage etap przejazdu
+     */
     const loadAssignedRoute = (route, stage) => {
         const hasCoordinates = route.startLat != null && route.endLat != null;
         const start = { lat: route.startLat, lng: route.startLng, name: route.startAddress };
@@ -320,13 +370,17 @@ export default function Dashboard() {
         setTripStage(stage);
     };
 
-    // Rozpoczyna przypisaną trasę
+    /**
+     * Rozpoczyna przypisaną trasę.
+     *
+     * @param route zlecona trasa
+     */
     const handleStartAssignedRoute = (route) => {
         loadAssignedRoute(route, 'PICKUP');
         showMessage('Odbierz pojazd z bazy i dodaj zdjęcie, aby rozpocząć trasę.', 'info');
     };
 
-    // Otwiera nawigację Google Maps
+    /** Otwiera nawigację Google Maps. */
     const handleOpenNavigation = async () => {
         const { start, end, stops } = routeWaypoints;
         if (!start || !end) return;
@@ -338,7 +392,12 @@ export default function Dashboard() {
         if (!navigationTab) window.location.href = url;
     };
 
-    // Wysyła zdjęcie kierowcy na serwer
+    /**
+     * Wysyła zdjęcie kierowcy na serwer.
+     *
+     * @param file plik zdjęcia
+     * @param type pickup albo dropoff
+     */
     const uploadRoutePhoto = async (file, type) => {
         const formData = new FormData();
         formData.append('file', file);
@@ -351,7 +410,12 @@ export default function Dashboard() {
         if (!response.ok) throw new Error(await response.text() || 'Nie udało się wysłać zdjęcia.');
     };
 
-    // Zapisuje zdjęcie i przechodzi do kolejnego etapu podróży
+    /**
+     * Zapisuje zdjęcie i przechodzi do kolejnego etapu podróży.
+     *
+     * @param e zdarzenie wyboru pliku
+     * @param type pickup albo dropoff
+     */
     const handlePhotoUpload = async (e, type) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -407,7 +471,7 @@ export default function Dashboard() {
         }
     };
 
-    // Wysyła alarm SOS
+    /** Wysyła alarm SOS. */
     const handleSOS = async () => {
         setLoading(true);
         try {
@@ -423,7 +487,10 @@ export default function Dashboard() {
         } catch { showMessage('Błąd wysyłania alarmu SOS.', 'error'); } finally { setLoading(false); }
     };
 
-    // Zgłasza dojazd do celu
+    /**
+     * Zgłasza dojazd do celu.
+     *
+     */
     const handleFinishRoute = async () => {
         try {
             const response = await fetch(`/api/routes/${routeResult.assignedRouteId}/arrive`, {
@@ -440,7 +507,10 @@ export default function Dashboard() {
         }
     };
 
-    // Zgłasza zwrot pojazdu do bazy
+    /**
+     * Zgłasza zwrot pojazdu do bazy.
+     *
+     */
     const handleReturnVehicle = async () => {
         if (!photos.dropoff) return showMessage('Musisz załączyć zdjęcie po zwrocie pojazdu!', 'warning');
         setLoading(true);
@@ -463,7 +533,12 @@ export default function Dashboard() {
         } catch { showMessage('Błąd zwrotu pojazdu.', 'error'); } finally { setLoading(false); }
     };
 
-    // Zapisuje typ i status pojazdu
+    /**
+     * Zapisuje typ i status pojazdu.
+     *
+     * @param vehicleId ID pojazdu
+     * @param settings typ i status
+     */
     const handleUpdateVehicleSettings = async (vehicleId, settings) => {
         try {
             const response = await fetch(`/api/vehicles/${vehicleId}/settings`, {
@@ -480,7 +555,11 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
-    // Uruchamia ładowanie pojazdu w bazie
+    /**
+     * Uruchamia ładowanie pojazdu w bazie.
+     *
+     * @param vehicleId ID pojazdu
+     */
     const handleStartCharging = async (vehicleId) => {
         try {
             const response = await fetch(`/api/vehicles/${vehicleId}/charge`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
@@ -499,7 +578,11 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
-    // Blokuje lub odblokowuje pojazd
+    /**
+     * Blokuje lub odblokowuje pojazd.
+     *
+     * @param vehicleId ID pojazdu
+     */
     const handleToggleBlockVehicle = async (vehicleId) => {
         try {
             await fetch(`/api/vehicles/${vehicleId}/block`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
@@ -509,7 +592,12 @@ export default function Dashboard() {
         } catch { showMessage('Błąd łączenia z serwerem.', 'error'); }
     };
 
-    // Zleca wyznaczoną trasę kierowcy
+    /**
+     * Zleca wyznaczoną trasę kierowcy.
+     *
+     * @param driverId ID kierowcy
+     * @returns komunikat błędu albo null
+     */
     const handleAssignRouteToDriver = async (driverId) => {
         try {
             const response = await fetch('/api/routes/assign-to-driver', {
@@ -544,7 +632,7 @@ export default function Dashboard() {
         }
     };
 
-    // Pobiera stacje z EIPA
+    /** Pobiera stacje z EIPA. */
     const handleSync = async () => {
         setLoading(true); showMessage('Pobieranie stacji z EIPA...', 'info');
         try {
@@ -560,7 +648,7 @@ export default function Dashboard() {
         } catch { showMessage('Błąd synchronizacji', 'error'); } finally { setLoading(false); }
     };
 
-    // Szuka stacji w promieniu od adresu
+    /** Szuka stacji w promieniu od adresu. */
     const handleSearchByAddress = async () => {
         if (!searchAddress.trim()) return;
         setLoading(true);
@@ -576,7 +664,11 @@ export default function Dashboard() {
         } catch { showMessage('Błąd', 'error'); } finally { setLoading(false); }
     };
 
-    // Dodaje pojazd
+    /**
+     * Dodaje pojazd.
+     *
+     * @param e zdarzenie wysłania formularza
+     */
     const handleAddVehicle = async (e) => {
         e.preventDefault();
         if (!newVehicle.vehicleType || !newVehicle.currentBase) return showMessage('Wybierz typ pojazdu i bazę.', 'warning');
@@ -609,7 +701,11 @@ export default function Dashboard() {
         } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
-    // Usuwa pojazd po podaniu kodu
+    /**
+     * Usuwa pojazd po podaniu kodu.
+     *
+     * @param id ID pojazdu
+     */
     const handleDeleteVehicle = async (id) => {
         if (deleteCode !== '6969') return showMessage('Nieprawidłowy kod usuwania!', 'error');
         if (!window.confirm("Czy na pewno chcesz usunąć pojazd?")) return;
@@ -628,7 +724,11 @@ export default function Dashboard() {
         } catch { showMessage('Błąd połączenia.', 'error'); } finally { setLoading(false); }
     };
 
-    // Wyznacza trasę z bazy do celu i dobiera pojazd
+    /**
+     * Wyznacza trasę z bazy do celu i dobiera pojazd.
+     *
+     * @param formData dane formularza trasy
+     */
     const handlePlanRouteFromBaseAndCargo = async (formData) => {
         if (!formData.startBase || !formData.cargoType || !formData.destination) {
             return showMessage('Wypełnij wszystkie pola formularza trasy.', 'warning');

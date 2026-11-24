@@ -1,3 +1,5 @@
+/** @module components/dashboard/MapView */
+
 import { Box, Paper, TextField, Button, Alert } from '@mui/material';
 import SyncIcon from '@mui/icons-material/Sync';
 import SearchIcon from '@mui/icons-material/Search';
@@ -11,7 +13,25 @@ const STATUS_LABELS = {
     BRAK_DANYCH: 'Brak danych'
 };
 
-// Mapa stacji ładowania i baz z wyszukiwarką
+/**
+ * Mapa stacji ładowania i baz z wyszukiwarką.
+ *
+ * @param props właściwości komponentu
+ * @param props.userRole rola użytkownika
+ * @param props.handleSync pobiera stacje z zewnętrznego źródła
+ * @param props.loading czy trwa wczytywanie
+ * @param props.searchAddress szukany adres
+ * @param props.setSearchAddress zmienia szukany adres
+ * @param props.handleSearchByAddress wyszukuje stacje przy adresie
+ * @param props.radiusKm promień wyszukiwania w km
+ * @param props.setRadiusKm zmienia promień
+ * @param props.message komunikat dla użytkownika
+ * @param props.centerCoords środek mapy
+ * @param props.stations stacje ładowania
+ * @param props.bases bazy floty
+ * @param props.baseIcon ikona bazy
+ * @param props.MapController komponent przesuwający mapę
+ */
 export default function MapView({
                                     userRole, handleSync, loading, searchAddress, setSearchAddress,
                                     handleSearchByAddress, radiusKm, setRadiusKm, message, centerCoords,

@@ -1,13 +1,19 @@
+/** @module components/dashboard/SimulationSpeedControl */
+
 import { useEffect, useState } from 'react';
 import { MenuItem, TextField, Tooltip } from '@mui/material';
 
 // Dostępne przyspieszenia symulacji
 const SPEEDS = [1, 10, 30, 60, 120, 300];
 
-// Zwraca nagłówek z tokenem
+/**
+ * Zwraca nagłówek z tokenem.
+ *
+ * @returns nagłówki HTTP z tokenem JWT
+ */
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-// Pole wyboru przyspieszenia symulacji
+/** Pole wyboru przyspieszenia symulacji. */
 export default function SimulationSpeedControl() {
     const [speed, setSpeed] = useState('');
     const [saving, setSaving] = useState(false);
@@ -20,7 +26,11 @@ export default function SimulationSpeedControl() {
             .catch((err) => console.error(err));
     }, []);
 
-    // Zapisuje wybrane przyspieszenie
+    /**
+     * Zapisuje wybrane przyspieszenie.
+     *
+     * @param event zdarzenie zmiany pola
+     */
     const handleChange = async (event) => {
         const value = Number(event.target.value);
         setSaving(true);

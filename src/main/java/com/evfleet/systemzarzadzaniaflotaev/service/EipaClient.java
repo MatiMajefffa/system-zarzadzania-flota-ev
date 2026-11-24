@@ -9,28 +9,49 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
 
-// Pobiera pliki z danymi stacji z EIPA
+/** Pobiera pliki z danymi stacji z EIPA. */
 @Component
 public class EipaClient {
 
-    // Pliki danych EIPA
+    /** Pliki danych EIPA. */
     public enum Dataset {
-        POOL("pool"), STATION("station"), POINT("point"), DYNAMIC("dynamic");
+        /** Pule (stacje z adresem). */
+        POOL("pool"),
+        /** Stacje. */
+        STATION("station"),
+        /** Punkty ładowania. */
+        POINT("point"),
+        /** Bieżące statusy i ceny punktów. */
+        DYNAMIC("dynamic");
 
+        /** Fragment adresu pliku. */
         private final String path;
 
-        // Tworzy plik danych ze ścieżką w adresie
+        /**
+         * Tworzy plik danych ze ścieżką w adresie.
+         *
+         * @param path fragment adresu pliku
+         */
         Dataset(String path) {
             this.path = path;
         }
     }
 
+    /** Adres API EIPA. */
     private final String baseUrl;
+    /** Token dostępu do EIPA. */
     private final String token;
+    /** Klient HTTP. */
     private final RestTemplate restTemplate;
+    /** Parser JSON. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // Tworzy klienta z adresem i tokenem EIPA
+    /**
+     * Tworzy klienta z adresem i tokenem EIPA.
+     *
+     * @param baseUrl adres API EIPA
+     * @param token token dostępu
+     */
     public EipaClient(@Value("${application.eipa.base-url}") String baseUrl,
                       @Value("${application.eipa.token:}") String token) {
         this.baseUrl = baseUrl;
@@ -43,12 +64,21 @@ public class EipaClient {
         this.restTemplate = new RestTemplate(factory);
     }
 
-    // Sprawdza, czy ustawiono token EIPA
+    /**
+     * Sprawdza, czy ustawiono token EIPA.
+     *
+     * @return true, jeśli token jest ustawiony
+     */
     public boolean isConfigured() {
         return !token.isEmpty();
     }
 
-    // Pobiera plik EIPA i zwraca jego dane
+    /**
+     * Pobiera plik EIPA i zwraca jego dane.
+     *
+     * @param dataset plik do pobrania
+     * @return pobrane dane JSON
+     */
     public JsonNode fetch(Dataset dataset) {
         if (!isConfigured()) {
             throw new IllegalStateException("Brak tokenu EIPA (application.eipa.token)");

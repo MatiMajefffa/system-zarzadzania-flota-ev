@@ -1,16 +1,38 @@
+/** @module components/dashboard/FleetPositionsView */
+
 import { Box } from '@mui/material';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { getPhaseLabel, useDriverPositions } from './driverPositions';
 import { formatEta, formatSoc } from './routeFormat';
 import SimulationSpeedControl from './SimulationSpeedControl';
 
-// Ujednolica nazwę bazy (bez przedrostka "Baza")
+/**
+ * Ujednolica nazwę bazy (bez przedrostka "Baza").
+ *
+ * @param name nazwa bazy
+ * @returns nazwa bez przedrostka, małymi literami
+ */
 const normalizeBaseName = (name) => name.trim().toLowerCase().replace(/^baza\s+/, '');
 
-// Zwraca imię i nazwisko kierowcy
+/**
+ * Zwraca imię i nazwisko kierowcy.
+ *
+ * @param driver kierowca
+ * @returns imię i nazwisko albo e-mail
+ */
 const getDriverName = (driver) => (driver.firstName ? `${driver.firstName} ${driver.lastName}` : driver.email);
 
-// Mapa pozycji pojazdów w trasie i w bazach
+/**
+ * Mapa pozycji pojazdów w trasie i w bazach.
+ *
+ * @param props właściwości komponentu
+ * @param props.vehicles pojazdy
+ * @param props.bases bazy floty
+ * @param props.activeRoutes aktywne zlecenia
+ * @param props.drivers kierowcy
+ * @param props.carIcon ikona pojazdu
+ * @param props.baseIcon ikona bazy
+ */
 export default function FleetPositionsView({ vehicles, bases, activeRoutes, drivers, carIcon, baseIcon }) {
     const positions = useDriverPositions();
 

@@ -14,28 +14,48 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Set;
 
-// Powiadomienia kierowców
+/** Powiadomienia kierowców. */
 @RestController
 @RequestMapping("/api/driver-notifications")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('DRIVER')")
 public class DriverNotificationController {
 
+    /** Dozwolone statusy powiadomienia. */
     private static final Set<String> ALLOWED_STATUSES = Set.of("NIEODCZYTANY", "ODCZYTANY");
 
+    /** Maksymalna długość wiadomości. */
     private static final int MAX_MESSAGE_LENGTH = 900;
 
+    /** Repozytorium powiadomień. */
     private final DriverNotificationRepository notificationRepository;
+    /** Repozytorium użytkowników. */
     private final UserRepository userRepository;
 
+    /**
+     * Wiadomość menedżera do kierowcy.
+     *
+     * @param employeeId ID kierowcy
+     * @param message treść wiadomości
+     * @param important czy wiadomość jest ważna
+     */
     public record SendMessageRequest(Long employeeId, String message, Boolean important) {
-        // Sprawdza, czy wiadomość jest oznaczona jako ważna
+        /**
+         * Sprawdza, czy wiadomość jest oznaczona jako ważna.
+         *
+         * @return true, jeśli wiadomość jest ważna
+         */
         boolean isImportant() {
             return Boolean.TRUE.equals(important);
         }
     }
 
-    // Wysyła wiadomość od menedżera do kierowcy
+    /**
+     * Wysyła wiadomość od menedżera do kierowcy.
+     *
+     * @param request dane wiadomości
+     * @return zapisane powiadomienie albo komunikat błędu
+     */
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> sendMessage(@RequestBody SendMessageRequest request) {
@@ -55,13 +75,23 @@ public class DriverNotificationController {
         return ResponseEntity.ok(notificationRepository.save(notification));
     }
 
-    // Zwraca powiadomienia zalogowanego kierowcy
+    /**
+     * Zwraca powiadomienia zalogowanego kierowcy.
+     *
+     * @return powiadomienia zalogowanego kierowcy
+     */
     @GetMapping
     public ResponseEntity<List<DriverNotification>> getMyNotifications() {
         return ResponseEntity.ok(notificationRepository.findByEmployeeIdOrderByCreatedAtDesc(currentEmployeeId()));
     }
 
-    // Zmienia status powiadomienia kierowcy
+    /**
+     * Zmienia status powiadomienia kierowcy.
+     *
+     * @param id ID powiadomienia
+     * @param status nowy status
+     * @return zmienione powiadomienie albo 404
+     */
     @PatchMapping("/{id}/status")
     public ResponseEntity<DriverNotification> updateStatus(@PathVariable Long id, @RequestParam String status) {
         if (!ALLOWED_STATUSES.contains(status)) {
@@ -76,7 +106,12 @@ public class DriverNotificationController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Usuwa powiadomienie kierowcy
+    /**
+     * Usuwa powiadomienie kierowcy.
+     *
+     * @param id ID powiadomienia
+     * @return 204 albo 404
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         return notificationRepository.findByIdAndEmployeeId(id, currentEmployeeId())
@@ -87,7 +122,11 @@ public class DriverNotificationController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Zwraca ID zalogowanego kierowcy
+    /**
+     * Zwraca ID zalogowanego kierowcy.
+     *
+     * @return ID zalogowanego kierowcy
+     */
     private String currentEmployeeId() {
         return String.valueOf(SecurityUtils.getCurrentUserId());
     }

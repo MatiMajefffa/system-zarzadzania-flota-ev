@@ -1,16 +1,32 @@
+/** @module components/dashboard/RoutePhotos */
+
 import { useEffect, useState } from 'react';
 import { Box, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 
 // Nazwy typów zdjęć
 const PHOTO_TYPE_LABELS = { ODBIOR: 'Odbiór pojazdu', ZWROT: 'Zwrot pojazdu' };
 
-// Zwraca nagłówki z tokenem
+/**
+ * Zwraca nagłówki z tokenem.
+ *
+ * @returns nagłówki HTTP z tokenem JWT
+ */
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-// Zwraca datę i godzinę w krótkim formacie
+/**
+ * Zwraca datę i godzinę w krótkim formacie.
+ *
+ * @param value data i godzina
+ * @returns tekst daty
+ */
 const formatDate = (value) => new Date(value).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
 
-// Pobiera zdjęcia trasy jako adresy do wyświetlenia
+/**
+ * Pobiera zdjęcia trasy jako adresy do wyświetlenia.
+ *
+ * @param routeId ID trasy
+ * @returns zdjęcia z adresami do wyświetlenia
+ */
 async function loadPhotos(routeId) {
     const response = await fetch(`/api/routes/${routeId}/photos`, { headers: authHeaders() });
     if (!response.ok) return [];
@@ -21,7 +37,12 @@ async function loadPhotos(routeId) {
     }));
 }
 
-// Miniatury zdjęć kierowcy z odbioru i zwrotu pojazdu
+/**
+ * Miniatury zdjęć kierowcy z odbioru i zwrotu pojazdu.
+ *
+ * @param props właściwości komponentu
+ * @param props.routeId ID trasy
+ */
 export default function RoutePhotos({ routeId }) {
     const [photos, setPhotos] = useState([]);
     const [loaded, setLoaded] = useState(false);

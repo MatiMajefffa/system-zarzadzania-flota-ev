@@ -20,23 +20,36 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+/** Konfiguracja Spring Security: JWT, uprawnienia i CORS. */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    /** Filtr sprawdzający token JWT. */
     private final JwtAuthenticationFilter jwtAuthFilter;
+    /** Dostawca uwierzytelniania. */
     private final AuthenticationProvider authenticationProvider;
 
-    // Ustawia hierarchię ról: ADMIN > MANAGER > DRIVER
+    /**
+     * Ustawia hierarchię ról: ADMIN > MANAGER > DRIVER.
+     *
+     * @return hierarchia ról
+     */
     @Bean
     public RoleHierarchy roleHierarchy() {
         String hierarchy = "ROLE_ADMIN > ROLE_MANAGER \n ROLE_MANAGER > ROLE_DRIVER";
         return RoleHierarchyImpl.fromHierarchy(hierarchy);
     }
 
-    // Konfiguruje zabezpieczenia endpointów i filtr JWT
+    /**
+     * Konfiguruje zabezpieczenia endpointów i filtr JWT.
+     *
+     * @param http konfiguracja zabezpieczeń HTTP
+     * @return łańcuch filtrów bezpieczeństwa
+     * @throws Exception gdy konfiguracja jest błędna
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -54,7 +67,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Zezwala na zapytania z frontendu na porcie 5173
+    /**
+     * Zezwala na zapytania z frontendu na porcie 5173.
+     *
+     * @return ustawienia CORS dla frontendu
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

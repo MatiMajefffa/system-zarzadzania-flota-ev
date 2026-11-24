@@ -10,15 +10,20 @@ import org.springframework.stereotype.Component;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
-// Odświeża ograniczenie CHECK statusu pojazdu przy starcie
+/** Odświeża ograniczenie CHECK statusu pojazdu przy starcie. */
 @Component
 @Order(0)
 @RequiredArgsConstructor
 public class EnumConstraintUpdater implements CommandLineRunner {
 
+    /** Dostęp do bazy przez JDBC. */
     private final JdbcTemplate jdbcTemplate;
 
-    // Odtwarza listę dozwolonych statusów pojazdu w bazie danych
+    /**
+     * Odtwarza listę dozwolonych statusów pojazdu w bazie danych.
+     *
+     * @param args argumenty startowe
+     */
     @Override
     public void run(String... args) {
         String allowed = Arrays.stream(VehicleStatus.values())

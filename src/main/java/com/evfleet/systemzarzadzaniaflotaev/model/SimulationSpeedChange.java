@@ -12,7 +12,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-// Zmiana przyspieszenia symulacji
+/** Zmiana przyspieszenia symulacji. */
 @Entity
 @Table(name = "simulation_speed_changes")
 @Getter
@@ -20,19 +20,25 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class SimulationSpeedChange {
 
+    /** ID zmiany. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Chwila zmiany
+    /** Chwila zmiany. */
     @Column(nullable = false)
     private LocalDateTime changedAt;
 
-    // Przyspieszenie symulacji
+    /** Przyspieszenie symulacji. */
     @Column(nullable = false)
     private Double speed;
 
-    // Tworzy zmianę przyspieszenia
+    /**
+     * Tworzy zmianę przyspieszenia.
+     *
+     * @param changedAt czas zmiany
+     * @param speed nowa prędkość symulacji
+     */
     public SimulationSpeedChange(LocalDateTime changedAt, double speed) {
         this.changedAt = changedAt;
         this.speed = speed;
