@@ -5,9 +5,11 @@ import {
     MenuItem, CircularProgress, Divider
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import ScienceIcon from '@mui/icons-material/Science';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import { formatPln } from './routeFormat';
+import FleetSimulationDialog from './FleetSimulationDialog';
 
 /**
  * Zwraca nagłówek z tokenem.
@@ -527,6 +529,7 @@ export default function StatisticsView() {
     const [report, setReport] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [simulationOpen, setSimulationOpen] = useState(false);
 
     // Pobiera raport za wybrany okres
     const fetchReport = useCallback(async () => {
@@ -576,8 +579,12 @@ export default function StatisticsView() {
                         </>
                     )}
                     <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchReport} disabled={loading}>Odśwież</Button>
+                    <Button variant="outlined" color="warning" startIcon={<ScienceIcon />} onClick={() => setSimulationOpen(true)}>
+                        Symulacja floty
+                    </Button>
                 </Box>
             </Box>
+            <FleetSimulationDialog open={simulationOpen} onClose={() => setSimulationOpen(false)} onFinished={fetchReport} />
 
             <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
                 <Tab value="firma" label="Podsumowanie firmy" />
