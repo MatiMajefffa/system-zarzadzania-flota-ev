@@ -1,0 +1,4 @@
+﻿klasa;pojazdy;trasy;dystans_km;energia_kwh;energia_na_100km_kwh;energia_publiczna_kwh;trasy_z_ladowaniem_publicznym;koszt_energii_pln;koszt_kierowcow_pln;koszt_calkowity_pln;koszt_na_km_pln;sredni_koszt_trasy_pln;sredni_dystans_trasy_km
+Osobowy;30;7794;996685,38;198759,43;19,94;1,57;2;178889,7;1128092,8;1306982,13;1,31;167,69;127,88
+Mały dostawczy;30;7964;1022878,91;217721,32;21,29;14115,61;1512;215891,62;1185229,35;1401120,65;1,37;175,93;128,44
+Duży dostawczy;30;7908;1018249,2;310996,81;30,54;10434,27;884;294670,59;1171856,81;1466527,07;1,44;185,45;128,76
