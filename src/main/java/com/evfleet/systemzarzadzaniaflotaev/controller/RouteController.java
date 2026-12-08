@@ -20,6 +20,7 @@ import com.evfleet.systemzarzadzaniaflotaev.security.SecurityUtils;
 import com.evfleet.systemzarzadzaniaflotaev.service.BaseChargingService;
 import com.evfleet.systemzarzadzaniaflotaev.service.BatterySimulationService;
 import com.evfleet.systemzarzadzaniaflotaev.service.RoutePlanningService;
+import com.evfleet.systemzarzadzaniaflotaev.service.RouteSettlementService;
 import com.evfleet.systemzarzadzaniaflotaev.service.RouteTrackingService;
 import com.evfleet.systemzarzadzaniaflotaev.service.WeatherService;
 import lombok.Getter;
@@ -51,6 +52,7 @@ public class RouteController {
     private final RouteTrackingService routeTrackingService;
     private final BatterySimulationService batterySimulationService;
     private final BaseChargingService baseChargingService;
+    private final RouteSettlementService routeSettlementService;
 
     // Dane zlecenia trasy kierowcy
     @Getter
@@ -315,6 +317,8 @@ public class RouteController {
         });
 
         route.setStatus(RouteEntity.STATUS_FINISHED);
+        route.setFinishedAt(LocalDateTime.now());
+        routeSettlementService.settle(route);
         notifyManagers(route, "Pojazd wrócił do bazy " + route.getReturnBaseName() + " po trasie " + describeRoute(route));
         return ResponseEntity.ok(routeEntityRepository.save(route));
     }

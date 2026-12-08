@@ -13,6 +13,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import WarningIcon from '@mui/icons-material/Warning';
 import PlaceIcon from '@mui/icons-material/Place';
+import BarChartIcon from '@mui/icons-material/BarChart';
 
 import { useMap } from 'react-leaflet';
 // Widoki panelu
@@ -24,6 +25,7 @@ import DriversView from '../components/dashboard/DriversView';
 import NotificationsView from '../components/dashboard/NotificationsView';
 import DriverReportsView from '../components/dashboard/DriverReportsView';
 import FleetPositionsView from '../components/dashboard/FleetPositionsView';
+import StatisticsView from '../components/dashboard/StatisticsView';
 
 // Ustawia domyślne ikony znaczników Leaflet
 delete L.Icon.Default.prototype._getIconUrl;
@@ -831,6 +833,10 @@ export default function Dashboard() {
                                     <ListItemIcon><PlaceIcon color={activeTab === 'pozycje' ? 'primary' : 'inherit'} /></ListItemIcon>
                                     <ListItemText primary="Pozycje Aut" />
                                 </ListItem>
+                                <ListItem button selected={activeTab === 'statystyki'} onClick={() => setActiveTab('statystyki')}>
+                                    <ListItemIcon><BarChartIcon color={activeTab === 'statystyki' ? 'primary' : 'inherit'} /></ListItemIcon>
+                                    <ListItemText primary="Statystyki" />
+                                </ListItem>
                             </>
                         )}
                     </List>
@@ -943,6 +949,7 @@ export default function Dashboard() {
                         {activeTab === 'powiadomienia' && (
                             <NotificationsView notifications={notifications} onChanged={fetchNotifications} />
                         )}
+                        {activeTab === 'statystyki' && <StatisticsView />}
                     </>
                 )}
             </Box>
