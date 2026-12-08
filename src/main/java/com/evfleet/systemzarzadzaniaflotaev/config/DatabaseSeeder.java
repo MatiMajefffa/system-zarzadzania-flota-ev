@@ -71,10 +71,8 @@ public class DatabaseSeeder implements CommandLineRunner {
             System.out.println("✅ Utworzono konto menedżera testowego, ID: " + manager.getId() + ", hasło: " + TEST_PASSWORD);
         }
 
-        if (userRepository.findByRole(Role.DRIVER).isEmpty()) {
-            seedDrivers();
-            System.out.println("✅ Pomyślnie wygenerowano 20 kont kierowców przypisanych do baz na Śląsku!");
-        }
+        // Dodaje brakujących kierowców (po 6 w każdej bazie)
+        seedDrivers();
 
         if (routeEntityRepository.count() == 0) {
             seedRoutes();
@@ -278,7 +276,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             new VehicleSpec("Ford E-Transit", 68.0, 115.0, 0.30),
             new VehicleSpec("Mercedes eSprinter", 113.0, 115.0, 0.31),
             new VehicleSpec("Fiat E-Ducato", 79.0, 50.0, 0.29),
-            new VehicleSpec("Renault Master E-Tech", 52.0, 130.0, 0.28),
+            new VehicleSpec("Renault Master E-Tech", 87.0, 130.0, 0.28),
             new VehicleSpec("Volkswagen e-Crafter", 35.8, 40.0, 0.27),
             new VehicleSpec("Maxus eDeliver 9", 88.5, 80.0, 0.31),
             new VehicleSpec("Peugeot e-Boxer", 70.0, 100.0, 0.30),
@@ -287,9 +285,16 @@ public class DatabaseSeeder implements CommandLineRunner {
             new VehicleSpec("Iveco eDaily", 111.0, 80.0, 0.33)
     };
 
-    private static final int VEHICLES_PER_TYPE_PER_BASE = 2;
+    /** Liczba pojazdów każdego typu w bazie. */
+    private static final int VEHICLES_PER_TYPE_PER_BASE = 3;
 
-    // Dodaje po 2 pojazdy każdego typu w każdej bazie i uzupełnia puste parametry
+    /** Przesunięcie modelu dla kolejnych pojazdów tego samego typu w bazie. */
+    private static final int[] MODEL_OFFSETS = {0, 5, 3};
+
+    /** Liczba kierowców w bazie. */
+    private static final int DRIVERS_PER_BASE = 6;
+
+    // Dodaje po 3 pojazdy każdego typu w każdej bazie i uzupełnia puste parametry
     private void seedVehicles() {
         String[] bases = {
                 "Katowice", "Gliwice", "Zabrze", "Bytom",
@@ -303,8 +308,8 @@ public class DatabaseSeeder implements CommandLineRunner {
         int completed = 0;
         for (int i = 0; i < bases.length; i++) {
             for (int slot = 0; slot < VEHICLES_PER_TYPE_PER_BASE; slot++) {
-                // Drugi pojazd danego typu to inny model
-                int modelIndex = (i + slot * 5) % 10;
+                // Kolejne pojazdy danego typu to inne modele
+                int modelIndex = (i + MODEL_OFFSETS[slot]) % 10;
                 // Numer pojazdu w bazie
                 String number = i + "0" + slot;
 
@@ -379,7 +384,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         return v;
     }
 
-    // Tworzy po 2 kierowców w każdej bazie
+    // Tworzy brakujących kierowców: po 6 w każdej bazie
     private void seedDrivers() {
         String[] bases = {
                 "Katowice", "Gliwice", "Zabrze", "Bytom",
@@ -393,12 +398,13 @@ public class DatabaseSeeder implements CommandLineRunner {
         List<User> drivers = new ArrayList<>();
         String encodedPassword = passwordEncoder.encode(TEST_PASSWORD);
 
-        int driverCounter = 1;
         for (int i = 0; i < bases.length; i++) {
             String baseName = bases[i];
             Long baseId = baseIds.get("Baza " + baseName);
 
-            for (int j = 1; j <= 2; j++) {
+            for (int j = 0; j < DRIVERS_PER_BASE; j++) {
+                // Pierwsi dwaj: dotychczasowe numery 1–20, kolejni: 21–60
+                int driverCounter = j < 2 ? i * 2 + j + 1 : 21 + i * (DRIVERS_PER_BASE - 2) + (j - 2);
                 String email = "kierowca" + driverCounter + "@evfleet.com";
 
                 if (userRepository.findByEmail(email).isEmpty()) {
@@ -414,10 +420,12 @@ public class DatabaseSeeder implements CommandLineRunner {
 
                     drivers.add(driver);
                 }
-                driverCounter++;
             }
         }
 
         userRepository.saveAll(drivers);
+        if (!drivers.isEmpty()) {
+            System.out.println("✅ Dodano " + drivers.size() + " kont kierowców (hasło: " + TEST_PASSWORD + ")");
+        }
     }
 }

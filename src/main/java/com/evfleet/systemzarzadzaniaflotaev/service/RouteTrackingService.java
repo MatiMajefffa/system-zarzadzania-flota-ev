@@ -111,6 +111,22 @@ public class RouteTrackingService {
 
     // Wyznacza powrót do bazy i dopisuje go do osi czasu
     public void recordReturnPath(RouteEntity route, Vehicle vehicle, double temperatureC) {
+        if (route.getStartedAt() == null || route.getArrivedAt() == null) {
+            recordReturnPath(route, vehicle, temperatureC, null);
+            return;
+        }
+        recordReturnPath(route, vehicle, temperatureC, clock.simulatedSeconds(route.getStartedAt(), route.getArrivedAt()));
+    }
+
+    /**
+     * Wyznacza powrót do bazy i dopisuje go do osi czasu od podanej chwili.
+     *
+     * @param route trasa
+     * @param vehicle pojazd
+     * @param temperatureC temperatura w °C
+     * @param arrivedSec czas dojazdu do celu od startu trasy [s] (null = bez osi czasu)
+     */
+    public void recordReturnPath(RouteEntity route, Vehicle vehicle, double temperatureC, Double arrivedSec) {
         if (route.getStartLat() == null || route.getEndLat() == null) {
             return;
         }
@@ -123,10 +139,9 @@ public class RouteTrackingService {
         storePath(route, path.get());
 
         Optional<RouteTimeline> timeline = readTimeline(route);
-        if (timeline.isEmpty() || route.getStartedAt() == null || route.getArrivedAt() == null) {
+        if (timeline.isEmpty() || arrivedSec == null) {
             return;
         }
-        double arrivedSec = clock.simulatedSeconds(route.getStartedAt(), route.getArrivedAt());
         double consumption = batterySimulationService.getConsumption(vehicle, temperatureC);
 
         List<Segment> segments = new ArrayList<>();

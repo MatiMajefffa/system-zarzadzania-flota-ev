@@ -36,7 +36,16 @@ public class RouteSettlementService {
      * @param route zakończona trasa
      */
     public void settle(RouteEntity route) {
-        route.setSettlement(calculate(route));
+        route.setSettlement(calculate(route, true));
+    }
+
+    /**
+     * Rozlicza trasę z symulacji floty: czas pracy wprost z osi czasu.
+     *
+     * @param route zakończona trasa z osią czasu
+     */
+    public void settleFromTimeline(RouteEntity route) {
+        route.setSettlement(calculate(route, false));
     }
 
     /**
@@ -63,13 +72,24 @@ public class RouteSettlementService {
      * @return rozliczenie trasy
      */
     public RouteSettlement calculate(RouteEntity route) {
+        return calculate(route, true);
+    }
+
+    /**
+     * Wylicza rozliczenie trasy.
+     *
+     * @param route trasa
+     * @param useClock czy liczyć czas pracy z zegara symulacji na żywo
+     * @return rozliczenie trasy
+     */
+    private RouteSettlement calculate(RouteEntity route, boolean useClock) {
         RouteSettlement settlement = routeTrackingService.getTimeline(route)
                 .map(timeline -> fromTimeline(route, timeline))
                 .orElseGet(() -> fromPlan(route));
 
         // Czas pracy: od odbioru do zwrotu auta (albo do dojazdu, gdy brak zwrotu) w czasie symulacji
         LocalDateTime workEnd = route.getFinishedAt() != null ? route.getFinishedAt() : route.getArrivedAt();
-        if (route.getStartedAt() != null && workEnd != null
+        if (useClock && route.getStartedAt() != null && workEnd != null
                 && (route.getFinishedAt() != null || settlement.getWorkMinutes() <= 0)) {
             settlement.setWorkMinutes(round(clock.simulatedSeconds(route.getStartedAt(), workEnd) / 60));
         }
