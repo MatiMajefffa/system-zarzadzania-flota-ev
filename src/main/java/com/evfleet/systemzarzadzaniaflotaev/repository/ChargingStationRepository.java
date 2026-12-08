@@ -32,4 +32,12 @@ public interface ChargingStationRepository extends JpaRepository<ChargingStation
     // Zwraca stacje EIPA razem z ich punktami
     @Query("SELECT DISTINCT s FROM ChargingStation s LEFT JOIN FETCH s.eipaPointIds WHERE s.externalId LIKE 'EIPA-%'")
     List<ChargingStation> findEipaStationsWithPoints();
+
+    /**
+     * Zwraca ceny za kWh stacji, które je podają.
+     *
+     * @return ceny za kWh w zł
+     */
+    @Query("select s.pricePerKWh from ChargingStation s where s.pricePerKWh is not null and s.pricePerKWh > 0")
+    List<Double> findKnownPrices();
 }

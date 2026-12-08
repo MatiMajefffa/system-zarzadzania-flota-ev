@@ -52,6 +52,10 @@ public class RouteEntity {
     @Embedded
     private PlannedRouteCost plannedCost;
 
+    /** Rozliczenie po zakończeniu trasy. */
+    @Embedded
+    private RouteSettlement settlement;
+
     private String status = STATUS_ASSIGNED;
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -68,6 +72,7 @@ public class RouteEntity {
 
     private LocalDateTime startedAt; // Odbiór pojazdu
     private LocalDateTime arrivedAt; // Dojazd do celu
+    private LocalDateTime finishedAt; // Zwrot pojazdu do bazy
 
     // Zwraca czas jazdy do celu w minutach
     @JsonIgnore

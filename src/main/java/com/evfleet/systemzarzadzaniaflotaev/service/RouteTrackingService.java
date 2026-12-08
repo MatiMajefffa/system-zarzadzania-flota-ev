@@ -379,6 +379,16 @@ public class RouteTrackingService {
         }
     }
 
+    /**
+     * Zwraca zapisaną oś czasu trasy.
+     *
+     * @param route trasa
+     * @return oś czasu albo pusty wynik
+     */
+    public Optional<RouteTimeline> getTimeline(RouteEntity route) {
+        return readTimeline(route);
+    }
+
     // Odczytuje oś czasu z JSON
     private Optional<RouteTimeline> readTimeline(RouteEntity route) {
         if (route.getTimeline() == null) {
